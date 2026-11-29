@@ -94,7 +94,7 @@ The available APIs include:
 
 ## Postman
 
-- Server reflection of service Definition is only available in local development mode.
+- Server reflection of service definition is only available in local development mode.
 
 ### Example Messages:
 
