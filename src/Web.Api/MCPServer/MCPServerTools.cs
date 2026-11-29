@@ -18,19 +18,19 @@ public class MCPServerTools
         _logger.LogInformation($"{nameof(Echo)} called with message: {message}");
         return $"Echo: {message}";
     }
-    [McpServerTool, Description("Greets the user with a personalized message.")]
+    [McpServerTool(Name = "greet"), Description("Greets the user with a personalized message.")]
     public async Task<string> Greet(McpServer server, RequestContext<CallToolRequestParams> context, string name)
     {
         _logger.LogInformation($"{nameof(Greet)} called with name: {name}");
         return $"Hello, {name}!";
     }
-    [McpServerTool, Description("Add the 2 input numbers")]
+    [McpServerTool(Name = "addnumbers"), Description("Add the 2 input numbers")]
     public async Task<decimal> AddNumbers(McpServer server, RequestContext<CallToolRequestParams> context, decimal a, decimal b)
     {
         _logger.LogInformation($"{nameof(AddNumbers)} called with inputs: {a}, {b}");
         return a + b;
     }
-    [McpServerTool, Description("Return the nth Fibonacci number.")]
+    [McpServerTool(Name = "fibonacci"), Description("Return the nth Fibonacci number.")]
     public async Task<BigInteger> Fibonacci(McpServer server, RequestContext<CallToolRequestParams> context, int n)
     {
         _logger.LogInformation($"{nameof(Fibonacci)} called with input: {n}");
@@ -47,7 +47,7 @@ public class MCPServerTools
         }
         return b;
     }
-    [McpServerTool]
+    [McpServerTool(Name = "sysinfo")]
     [Description("Retrieves hardware, OS, and environmental system information from the host server.")]
     public async Task<SystemInformation> GetSystemInformation()
     {
@@ -64,7 +64,7 @@ public class MCPServerTools
             UptimeSeconds = (DateTime.UtcNow - process.StartTime.ToUniversalTime()).TotalSeconds
         };
     }
-    [McpServerTool]
+    [McpServerTool(Name = "diskinfo")]
     [Description("Returns available and total storage space for all ready drives.")]
     public async Task<List<DiskDriveInfo>> GetDiskInfo()
     {

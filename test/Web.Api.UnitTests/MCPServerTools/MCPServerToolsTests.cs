@@ -56,8 +56,8 @@ public class MCPServerToolsTests
         var mcpServer = new Mock<McpServer>();
         var requestContext = new RequestContext<CallToolRequestParams>(mcpServer.Object, new JsonRpcRequest() { Method = "add_numbers" }, new CallToolRequestParams() { Name = "add_numbers" });
         // act
-        decimal a = 5;
-        decimal b = 10;
+        decimal a = 123.456M;
+        decimal b = 789.012M;
         MCPServer.MCPServerTools mCPServerTools = new MCPServer.MCPServerTools(loggerMock.Object);
         decimal result = await mCPServerTools.AddNumbers(mcpServer.Object, requestContext, a, b);
         // assert
