@@ -32,7 +32,7 @@ public class MCPServerToolsTests
         MCPServer.MCPServerTools mCPServerTools = new MCPServer.MCPServerTools(loggerMock.Object);
         string result = await mCPServerTools.Echo(mcpServer.Object, requestContext, message);
         // assert
-        Assert.Equal(message, result);
+        Assert.Equal($"Echo: {message}", result);
     }
     [Fact]
     public static async Task GreetTest()

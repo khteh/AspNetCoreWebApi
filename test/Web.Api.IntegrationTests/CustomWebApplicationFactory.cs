@@ -26,10 +26,6 @@ namespace Web.Api.IntegrationTests;
 
 public class CustomWebApplicationFactory<TStartup> : WebApplicationFactory<TStartup>, IAsyncLifetime where TStartup : class
 {
-    public HttpClient Client { get; private set; }
-    private GrpcConfig _grpcConfig;
-    private GrpcChannel _grpcChannel;
-    public GrpcChannel GrpcChannel { get => _grpcChannel; }
     /// <summary>
     /// A new client on the shared in-memory TestServer: its own DefaultRequestHeaders and cookies, so tests can't leak state into each other.
     /// Always HTTPS: over http:// UseHttpsRedirection (https_port 4433) answers 307, and the redirect drops the Authorization header.
@@ -58,7 +54,6 @@ public class CustomWebApplicationFactory<TStartup> : WebApplicationFactory<TStar
         builder.UseTestServer();
         builder.ConfigureServices((context, services) =>
         {
-            _grpcConfig = context.Configuration.GetSection(nameof(GrpcConfig)).Get<GrpcConfig>();
             // Create a new service provider.
             services.Configure<GrpcConfig>(context.Configuration.GetSection(nameof(GrpcConfig)));
             services.AddScoped<SignInManager<AppUser>>();
@@ -67,7 +62,8 @@ public class CustomWebApplicationFactory<TStartup> : WebApplicationFactory<TStar
                     ILoggerFactory loggerFactory = provider.GetRequiredService<ILoggerFactory>();
                     return loggerFactory.CreateLogger<CustomWebApplicationFactory<TStartup>>();
                 });
-            services.AddHttpClient("AspNetCoreWebApi",  httpClient => {
+            services.AddHttpClient("AspNetCoreWebApi", httpClient =>
+            {
                 httpClient.BaseAddress = new Uri("https://localhost:4433");
                 httpClient.DefaultRequestVersion = HttpVersion.Version30;
                 httpClient.Timeout = TimeSpan.FromSeconds(10);
@@ -94,42 +90,9 @@ public class CustomWebApplicationFactory<TStartup> : WebApplicationFactory<TStar
                 });
         });
     }
-    public async ValueTask InitializeAsync()
+    public async virtual ValueTask InitializeAsync()
     {
-        // If you need explicit certificate validation handling in tests:
-        var handler = new HttpClientHandler() {
-            AllowAutoRedirect = true, // Example customization
-            UseDefaultCredentials = true,
-            UseCookies = false, // Another example customization
-            CheckCertificateRevocationList = false,
-            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-        };
-        var handler1 = new HttpClientHandler()
-        {
-            AllowAutoRedirect = true, // Example customization
-            UseDefaultCredentials = true,
-            UseCookies = false, // Another example customization
-            CheckCertificateRevocationList = false,
-            ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
-            {
-                // Logic to accept your self-signed certificate
-                return errors == SslPolicyErrors.None || cert.Subject.Contains("AspNetCoreWebApi");
-            }
-        };
-        var handler2 = Server.CreateHandler();
         // Client = new HttpClient(...) No connection could be made because the target machine actively refused it. (localhost:4433)
-        Client = CreateHttpsClient();
-
-        Server.BaseAddress = new Uri(_grpcConfig.Endpoint);
-        _grpcChannel = GrpcChannel.ForAddress(Server.BaseAddress, new GrpcChannelOptions
-        {
-            HttpVersion = HttpVersion.Version30,
-            LoggerFactory = new LoggerFactory(),
-            //HttpHandler = new Http3Handler(Server.CreateHandler())
-            HttpHandler = new Http3Handler(handler2)
-            //HttpHandler = handler
-            //HttpHandler = Server.CreateHandler()
-        });
         /* https://github.com/dotnet/aspnetcore/issues/61871
          * The HttpClient used with WebApplicationFactory uses an in-memory transport, so no actual network communication happens so I don't think it'll make any difference if you change it.
          */

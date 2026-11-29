@@ -12,7 +12,7 @@ namespace Web.Api.IntegrationTests.Services;
 public class AuthServiceIntegrationTests
 {
     private readonly AuthClient _client;
-    public AuthServiceIntegrationTests(CustomWebApplicationFactory<Program> factory) => _client = new AuthClient(factory.GrpcChannel);
+    public AuthServiceIntegrationTests(GRPCApplicationFactory<Program> factory) => _client = new AuthClient(factory.GrpcChannel);
     [Fact]
     public async Task CanLoginWithValidCredentials()
     {

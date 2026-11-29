@@ -16,7 +16,7 @@ public class AccountsServiceIntegrationTests
     private readonly ITestOutputHelper _output;
     private readonly AccountsClient _accountsClient;
     private readonly AuthClient _authClient;
-    public AccountsServiceIntegrationTests(ITestOutputHelper output, CustomWebApplicationFactory<Program> factory)
+    public AccountsServiceIntegrationTests(ITestOutputHelper output, GRPCApplicationFactory<Program> factory)
     {
         _output = output;
         _accountsClient = new AccountsClient(factory.GrpcChannel);

@@ -12,11 +12,11 @@ public class MCPServerTools
 {
     private readonly ILogger<MCPServerTools> _logger;
     public MCPServerTools(ILogger<MCPServerTools> logger) => _logger = logger;
-    [McpServerTool, Description("Echo back the input message.")]
+    [McpServerTool(Name = "echo"), Description("Echo back the input message.")]
     public async Task<string> Echo(McpServer server, RequestContext<CallToolRequestParams> context, string message)
     {
         _logger.LogInformation($"{nameof(Echo)} called with message: {message}");
-        return message;
+        return $"Echo: {message}";
     }
     [McpServerTool, Description("Greets the user with a personalized message.")]
     public async Task<string> Greet(McpServer server, RequestContext<CallToolRequestParams> context, string name)
