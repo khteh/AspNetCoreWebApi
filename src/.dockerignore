@@ -6,3 +6,5 @@
 .vscode
 */obj
 **/.toolstarget
+**/appsettings.Development.json
+**/appsettings.IntegrationTests.json

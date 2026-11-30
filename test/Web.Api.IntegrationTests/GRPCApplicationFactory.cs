@@ -26,17 +26,8 @@ namespace Web.Api.IntegrationTests;
 
 public class GRPCApplicationFactory<TStartup> : CustomWebApplicationFactory<TStartup> where TStartup : class
 {
-    private GrpcConfig _grpcConfig;
     private GrpcChannel _grpcChannel;
     public GrpcChannel GrpcChannel { get => _grpcChannel; }
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        base.ConfigureWebHost(builder);
-        builder.ConfigureServices((context, services) =>
-        {
-            _grpcConfig = context.Configuration.GetSection(nameof(GrpcConfig)).Get<GrpcConfig>();
-        });
-    }
     public async override ValueTask InitializeAsync()
     {
         // If you need explicit certificate validation handling in tests:
@@ -61,7 +52,7 @@ public class GRPCApplicationFactory<TStartup> : CustomWebApplicationFactory<TSta
             }
         };
         var handler2 = Server.CreateHandler();
-        Server.BaseAddress = new Uri(_grpcConfig.Endpoint);
+        Server.BaseAddress = new Uri("https://localhost:4433");
         _grpcChannel = GrpcChannel.ForAddress(Server.BaseAddress, new GrpcChannelOptions
         {
             HttpVersion = HttpVersion.Version30,

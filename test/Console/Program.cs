@@ -11,7 +11,6 @@ using static Web.Api.Ping.SvcPing;
 
 internal class Program
 {
-    private static GrpcConfig _grpcConfig;
     private static async Task<int> Main(string[] args)
     {
         try
@@ -23,8 +22,7 @@ internal class Program
                     .SetBasePath(contentRootFull)
                     .AddJsonFile($"appsettings.{environment}.json", false, true)
                     .AddEnvironmentVariables().Build();
-            _grpcConfig = config.GetSection(nameof(GrpcConfig)).Get<GrpcConfig>();
-            WriteLine($"Environment: {environment}, server: {_grpcConfig.Endpoint}");
+            WriteLine($"Environment: {environment}");
             // The port number must match the port of the gRPC server.
             RootCommand rootCommand = new RootCommand("Various commands which run on shell");
             Option<string> tokenOption = new Option<string>("--token", "-t") { Description = "Access Token" };
@@ -41,7 +39,7 @@ internal class Program
     }
     internal static async Task PingAction(string token)
     {
-        WriteLine($"Press ENTER when the gRPC server @{_grpcConfig.Endpoint} is ready");
+        WriteLine($"Press ENTER when the gRPC server @https://localhost:4433 is ready");
         ReadLine();
         try
         {
@@ -55,13 +53,13 @@ internal class Program
             };
             // Return `true` to allow certificates that are untrusted/invalid
             //AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
-            using var channel = GrpcChannel.ForAddress(_grpcConfig.Endpoint, new GrpcChannelOptions { HttpHandler = httpHandler });
+            using var channel = GrpcChannel.ForAddress("https://localhost:4433", new GrpcChannelOptions { HttpHandler = httpHandler });
             SvcPingClient client = new SvcPingClient(channel);
             Pong response = await client.PingAsync(new Google.Protobuf.WellKnownTypes.Empty());
             if (!string.IsNullOrEmpty(response.Message))
                 WriteLine($"Ping response: {response.Message}");
             else
-                WriteLine($"Failed to ping {_grpcConfig.Endpoint}!");
+                WriteLine($"Failed to ping https://localhost:4433!");
         }
         catch (Exception e)
         {

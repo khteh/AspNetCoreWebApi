@@ -55,7 +55,6 @@ public class CustomWebApplicationFactory<TStartup> : WebApplicationFactory<TStar
         builder.ConfigureServices((context, services) =>
         {
             // Create a new service provider.
-            services.Configure<GrpcConfig>(context.Configuration.GetSection(nameof(GrpcConfig)));
             services.AddScoped<SignInManager<AppUser>>();
             services.AddScoped<ILogger<CustomWebApplicationFactory<TStartup>>>(provider =>
                 {
