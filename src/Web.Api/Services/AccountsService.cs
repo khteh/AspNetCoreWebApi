@@ -1,10 +1,17 @@
 using Grpc.Core;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.AspNetCore.RateLimiting;
 using Web.Api.Core.Interfaces;
 using Web.Api.Core.Interfaces.UseCases;
+using Web.Api.Helpers;
 using Web.Api.Identity.Accounts;
 using Web.Api.Presenters.Grpc;
 namespace Web.Api.Services;
 
+[Authorize(Policy = "ApiUser")]
+[HttpLogging(SensitiveHttpLogging.Fields)]
+[EnableRateLimiting(RateLimitPolicies.IPAddress)]
 public class AccountsService : Accounts.AccountsBase
 {
     private readonly ILogger<AccountsService> _logger;
@@ -51,57 +58,58 @@ public class AccountsService : Accounts.AccountsBase
         _registrationConfirmationPresenter = registrationConfirmationPresenter;
         _emailConfirmationPresenter = emailConfirmationPresenter;
     }
-    public async override Task<Web.Api.Identity.Accounts.UserResponse> Register(Web.Api.Identity.Accounts.RegisterUserRequest request, ServerCallContext context)
+    [AllowAnonymous]
+    public async override Task<UserResponse> Register(RegisterUserRequest request, ServerCallContext context)
     {
-        await _registerUserUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.RegisterUserRequest(request.FirstName, request.LastName, request.Email, request.UserName, request.Password), _userPresenter);
+        await _registerUserUseCase.Handle(new Core.DTO.UseCaseRequests.RegisterUserRequest(request.FirstName, request.LastName, request.Email, request.UserName, request.Password), _userPresenter);
         return _userPresenter.Response;
     }
-    public async override Task<Web.Api.Identity.Accounts.CodeResponse> RegistrationConfirmation(StringInputParameter email, ServerCallContext context)
+    public async override Task<CodeResponse> RegistrationConfirmation(StringInputParameter email, ServerCallContext context)
     {
-        await _registrationConfirmationUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.RegistrationConfirmationRequest(email.Value), _registrationConfirmationPresenter);
+        await _registrationConfirmationUseCase.Handle(new Core.DTO.UseCaseRequests.RegistrationConfirmationRequest(email.Value), _registrationConfirmationPresenter);
         return _registrationConfirmationPresenter.Response;
     }
-    public async override Task<Web.Api.Identity.Response> ConfirmEmail(ConfirmEmailRequest request, ServerCallContext context)
+    public async override Task<Identity.Response> ConfirmEmail(ConfirmEmailRequest request, ServerCallContext context)
     {
-        await _confirmEmailUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.ConfirmEmailRequest(request.Id, request.Code), _emailConfirmationPresenter);
+        await _confirmEmailUseCase.Handle(new Core.DTO.UseCaseRequests.ConfirmEmailRequest(request.Id, request.Code), _emailConfirmationPresenter);
         return _emailConfirmationPresenter.Response;
     }
     // POST api/accounts
-    public async override Task<Web.Api.Identity.Response> ChangePassword(Web.Api.Identity.Accounts.ChangePasswordRequest request, ServerCallContext context)
+    public async override Task<Identity.Response> ChangePassword(ChangePasswordRequest request, ServerCallContext context)
     {
-        await _changePasswordUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.ChangePasswordRequest(request.Id, request.Password, request.NewPassword), _changePasswordPresenter);
+        await _changePasswordUseCase.Handle(new Core.DTO.UseCaseRequests.ChangePasswordRequest(request.Id, request.Password, request.NewPassword), _changePasswordPresenter);
         return _changePasswordPresenter.Response;
     }
-    public async override Task<Web.Api.Identity.Response> ResetPassword(Web.Api.Identity.Accounts.ResetPasswordRequest request, ServerCallContext context)
+    public async override Task<Identity.Response> ResetPassword(ResetPasswordRequest request, ServerCallContext context)
     {
-        await _resetPasswordUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.ResetPasswordRequest(request.Id, request.Email, request.NewPassword, request.Code), _resetPasswordPresenter);
+        await _resetPasswordUseCase.Handle(new Core.DTO.UseCaseRequests.ResetPasswordRequest(request.Id, request.Email, request.NewPassword, request.Code), _resetPasswordPresenter);
         return _resetPasswordPresenter.Response;
     }
     // POST api/accounts
-    public async override Task<Web.Api.Identity.Accounts.UserResponse> Delete(StringInputParameter id, ServerCallContext context)
+    public async override Task<UserResponse> Delete(StringInputParameter id, ServerCallContext context)
     {
-        await _deleteUserUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.DeleteUserRequest(id.Value), _deleteUserPresenter);
+        await _deleteUserUseCase.Handle(new Core.DTO.UseCaseRequests.DeleteUserRequest(id.Value), _deleteUserPresenter);
         return _deleteUserPresenter.Response;
     }
     // POST api/accounts/FindById
-    public async override Task<Web.Api.Identity.Accounts.FindUserResponse> FindById(StringInputParameter id, ServerCallContext context)
+    public async override Task<FindUserResponse> FindById(StringInputParameter id, ServerCallContext context)
     {
-        await _findUserUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.FindUserRequest(string.Empty, string.Empty, id.Value), _findUserPresenter);
+        await _findUserUseCase.Handle(new Core.DTO.UseCaseRequests.FindUserRequest(string.Empty, string.Empty, id.Value), _findUserPresenter);
         return _findUserPresenter.Response;
     }
     // POST api/accounts/FindByUserName
-    public async override Task<Web.Api.Identity.Accounts.FindUserResponse> FindByUserName(StringInputParameter username, ServerCallContext context)
+    public async override Task<FindUserResponse> FindByUserName(StringInputParameter username, ServerCallContext context)
     {
-        await _findUserUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.FindUserRequest(string.Empty, username.Value, string.Empty), _findUserPresenter);
+        await _findUserUseCase.Handle(new Core.DTO.UseCaseRequests.FindUserRequest(string.Empty, username.Value, string.Empty), _findUserPresenter);
         return _findUserPresenter.Response;
     }
     // POST api/accounts/FindByEmail
-    public async override Task<Web.Api.Identity.Accounts.FindUserResponse> FindByEmail(StringInputParameter email, ServerCallContext context)
+    public async override Task<FindUserResponse> FindByEmail(StringInputParameter email, ServerCallContext context)
     {
-        await _findUserUseCase.Handle(new Web.Api.Core.DTO.UseCaseRequests.FindUserRequest(email.Value, string.Empty, string.Empty), _findUserPresenter);
+        await _findUserUseCase.Handle(new Core.DTO.UseCaseRequests.FindUserRequest(email.Value, string.Empty, string.Empty), _findUserPresenter);
         return _findUserPresenter.Response;
     }
-    public async override Task<Web.Api.Identity.Response> Lock(StringInputParameter id, ServerCallContext context)
+    public async override Task<Identity.Response> Lock(StringInputParameter id, ServerCallContext context)
     {
         if (Guid.TryParse(id.Value, out Guid guid))
         {
@@ -114,7 +122,7 @@ public class AccountsService : Accounts.AccountsBase
             return _lockUserPresenter.Response;
         }
     }
-    public async override Task<Web.Api.Identity.Response> UnLock(StringInputParameter id, ServerCallContext context)
+    public async override Task<Identity.Response> UnLock(StringInputParameter id, ServerCallContext context)
     {
         if (Guid.TryParse(id.Value, out Guid guid))
         {

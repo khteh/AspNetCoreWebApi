@@ -14,7 +14,8 @@ namespace Web.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-[EnableRateLimiting(RateLimitPolicies.Auth)]
+[AllowAnonymous] // Login and refresh token exchange are the credential endpoints. The refresh token is the credential; the access token may already be expired.
+[EnableRateLimiting(RateLimitPolicies.UserIdentity)]
 [HttpLogging(SensitiveHttpLogging.Fields)] // login / refreshtoken bodies carry passwords and tokens
 public class AuthController : ControllerBase
 {
@@ -32,7 +33,6 @@ public class AuthController : ControllerBase
 	[Consumes(Application.Json)]
 	[ProducesResponseType(StatusCodes.Status200OK)]
 	[ProducesResponseType(StatusCodes.Status401Unauthorized)]
-	[AllowAnonymous]
     //[ValidateAntiForgeryToken]
     public async Task<IActionResult> Login([FromBody] Models.Request.LogInRequest request)
     {
@@ -46,7 +46,6 @@ public class AuthController : ControllerBase
 	[ProducesResponseType(StatusCodes.Status200OK)]
 	[ProducesResponseType(StatusCodes.Status401Unauthorized)]
 	[ProducesResponseType(StatusCodes.Status400BadRequest)]
-	[AllowAnonymous] // The refresh token is the credential; the access token may already be expired.
 	public async Task<IActionResult> RefreshToken([FromBody] Models.Request.ExchangeRefreshTokenRequest request)
     {
         if (!ModelState.IsValid) { return BadRequest(ModelState); }

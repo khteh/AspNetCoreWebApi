@@ -218,14 +218,26 @@ try
             policy.RequireClaim(Constants.Strings.JwtClaimIdentifiers.Rol, Constants.Strings.JwtClaims.ApiAccess);
         });
     });
+    IConfigurationSection rateLimitsConfig = builder.Configuration.GetSection(nameof(RateLimits));
+    Log.Debug($"RateLimits configuration: {rateLimitsConfig.Value}", rateLimitsConfig.Value);
+    builder.Services.Configure<RateLimits>(rateLimitsConfig);
     builder.Services.AddRateLimiter(options =>
     {
+        // builder.Configuration["RateLimits:IPAddressLimit"]
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.AddPolicy(RateLimitPolicies.Auth, context => RateLimitPartition.GetFixedWindowLimiter(
+        options.AddPolicy(RateLimitPolicies.IPAddress, context => RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = _isIntegrationTests ? 10000 : 10,
+                PermitLimit = int.Parse(builder.Configuration["RateLimits:IPAddressLimit"]),
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+        options.AddPolicy(RateLimitPolicies.UserIdentity, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.User.Identity?.Name ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = int.Parse(builder.Configuration["RateLimits:UserIdentityLimit"]),
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
@@ -293,7 +305,6 @@ try
     });
     builder.Services.AddOpenApi("AspNetCoreWebApi"); // https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/aspnetcore-openapi
     builder.Services.AddFluentValidationAutoValidation().AddFluentValidationClientsideAdapters();
-    //.AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new TimeSpanToStringConverter())); Fixed in .Net Core 5
     builder.Services.AddAutoMapper(cfg =>
     {
         cfg.AddMaps(typeof(IdentityProfile).Assembly);
@@ -393,7 +404,7 @@ try
         logging.RequestBodyLogLimit = 4096;
         logging.ResponseBodyLogLimit = 4096;
     });
-    if (!string.IsNullOrEmpty(env.EnvironmentName) && string.Equals(env.EnvironmentName, "Production"))
+    if (env.IsProduction())
         builder.Services.AddAllElasticApm();
     builder.Services.AddMcpServer()
         .WithHttpTransport(o =>
@@ -485,17 +496,6 @@ try
         };
         context.Response.Headers[Microsoft.Net.Http.Headers.HeaderNames.Vary] = new string[] { "Accept-Encoding" };
         // The automatic CSRF protection is the recommended defense, and most apps no longer need the token-based antiforgery system.
-#if false
-        if (string.Equals(context.Request.Path.Value, "/", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(context.Request.Path.Value, "/index.html", StringComparison.OrdinalIgnoreCase))
-        {
-            // The request token can be sent as a JavaScript-readable cookie, 
-            // and Angular uses it by default.
-            IAntiforgery antiforgery = app.Services.GetRequiredService<IAntiforgery>();
-            var tokens = antiforgery.GetAndStoreTokens(context);
-            context.Response.Cookies.Append("XSRF-TOKEN", tokens.RequestToken!, new CookieOptions() { HttpOnly = false, Secure = true });
-        }
-#endif
         await next(context);
     });
     // Print registered tool count at startup

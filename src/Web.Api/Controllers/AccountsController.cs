@@ -1,6 +1,8 @@
 ﻿using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json;
 using Web.Api.Commands;
 using Web.Api.Core.DTO.UseCaseRequests;
@@ -13,6 +15,9 @@ namespace Web.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[EnableRateLimiting(RateLimitPolicies.IPAddress)]
+[HttpLogging(SensitiveHttpLogging.Fields)]
+[Authorize(Policy = "ApiUser")]
 public class AccountsController : ControllerBase
 {
     private readonly ILogger<AccountsController> _logger;
@@ -32,6 +37,7 @@ public class AccountsController : ControllerBase
 
     // POST api/accounts/register
     [HttpPost("register")]
+    [AllowAnonymous]
     [HttpLogging(SensitiveHttpLogging.Fields)] // request body carries passwords
     [Consumes(Application.Json)]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -52,6 +58,7 @@ public class AccountsController : ControllerBase
     [HttpPost("changepassword")]
     [HttpLogging(SensitiveHttpLogging.Fields)] // request body carries passwords
     [Consumes(Application.Json)]
+    [Authorize]
     public async Task<IActionResult> ChangePassword([FromBody] Models.Request.ChangePasswordRequest request)
     {
         if (!ModelState.IsValid)
