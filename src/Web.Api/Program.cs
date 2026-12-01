@@ -343,6 +343,7 @@ try
     */
     builder.Services.AddOutputCache(option =>
     {
+        //  If an expiration time isn't specified, it defaults to one minute.
         option.AddBasePolicy(builder => builder.Tag("tag-all").Cache()); // a way to evict all cache entries for all endpoints.
         option.AddBasePolicy(builder => builder.AddPolicy<OutputCachePolicy>().Cache(), false); // Enables caching for the current request if not already enabled.
         option.AddPolicy("Query", builder => builder.SetVaryByQuery("culture"));

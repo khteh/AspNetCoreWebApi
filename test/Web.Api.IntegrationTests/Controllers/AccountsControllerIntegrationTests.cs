@@ -112,7 +112,12 @@ public class AccountsControllerIntegrationTests
         Assert.False(string.IsNullOrEmpty(id));
         Assert.Equal("41532945-599e-4910-9599-0e7402017fbe", id);
         httpResponse = await _client.SendAsync(ConditionalGet(), TestContext.Current.CancellationToken);
-        //httpResponse.EnsureSuccessStatusCode(); This will throw for any status code outside of [200-299] range. https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpresponsemessage.ensuresuccessstatuscode
+        /*
+         * This will throw for any status code outside of [200-299] range. https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpresponsemessage.ensuresuccessstatuscode
+         * With the increasing number of test cases, this could run out of the default Output cache timeout of 1 minute. In this case, SendAsync will return a 200 OK response instead of 304 Not Modified.
+         */
+        //httpResponse.EnsureSuccessStatusCode();
+        // Use this assertion if the Output cache timeout is increased to 5 minutes or more.
         Assert.Equal(HttpStatusCode.NotModified, httpResponse.StatusCode); // https://github.com/dotnet/aspnetcore/issues/64763
         stringResponse = await httpResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Empty(stringResponse);

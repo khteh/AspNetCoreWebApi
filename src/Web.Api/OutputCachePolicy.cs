@@ -52,25 +52,15 @@ public class OutputCachePolicy : IOutputCachePolicy
 
     private static bool AttemptOutputCaching(OutputCacheContext context)
     {
-        // Check if the current request fulfills the requirements
-        // to be cached
+        /* Check if the current request fulfills the requirements
+        * to be cached
+        */
         var request = context.HttpContext.Request;
 
-        // Verify the method. Never cache POST: the cache key (path + query) ignores the request body,
-        // so e.g. a successful POST /api/auth/login (with its tokens) would be replayed for any later credentials.
-        if (!HttpMethods.IsGet(request.Method) &&
-            !HttpMethods.IsHead(request.Method))
-        {
-            return false;
-        }
-
-        // Verify existence of authorization headers
-        if (!StringValues.IsNullOrEmpty(request.Headers.Authorization) ||
-            request.HttpContext.User?.Identity?.IsAuthenticated == true)
-        {
-            return false;
-        }
-
-        return true;
+        /* Verify the method. Never cache POST: the cache key (path + query) ignores the request body,
+        * so e.g. a successful POST /api/auth/login (with its tokens) would be replayed for any later credentials.
+        * Verify existence of authorization headers
+        */
+        return (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)) && (StringValues.IsNullOrEmpty(request.Headers.Authorization) || request.HttpContext.User?.Identity?.IsAuthenticated == true);
     }
 }
