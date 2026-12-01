@@ -255,7 +255,7 @@ try
                 : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
             _ => new SlidingWindowRateLimiterOptions
             {
-                PermitLimit = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.IPAddressLimit)),
+                PermitLimit = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.UserIdentityLimit)),
                 Window = TimeSpan.FromSeconds(rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.Window))),
                 SegmentsPerWindow = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.SegmentsPerWindow)),
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
