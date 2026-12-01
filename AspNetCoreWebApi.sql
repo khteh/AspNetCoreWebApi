@@ -245,6 +245,7 @@ COPY public."AspNetRoleClaims" ("Id", "RoleId", "ClaimType", "ClaimValue") FROM 
 --
 
 COPY public."AspNetRoles" ("Id", "Name", "NormalizedName", "ConcurrencyStamp") FROM stdin;
+5f1c2b7e-8d3a-4e6f-9a0b-1c2d3e4f5a6b	Admin	ADMIN	8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d
 \.
 
 
@@ -271,6 +272,7 @@ COPY public."AspNetUserLogins" ("LoginProvider", "ProviderKey", "ProviderDisplay
 --
 
 COPY public."AspNetUserRoles" ("UserId", "RoleId") FROM stdin;
+1b275037-61e4-40fa-b7e8-5f73eda0af06	5f1c2b7e-8d3a-4e6f-9a0b-1c2d3e4f5a6b
 \.
 
 
