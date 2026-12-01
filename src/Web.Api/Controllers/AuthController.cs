@@ -9,6 +9,7 @@ using Web.Api.Helpers;
 using Web.Api.Infrastructure.Auth;
 using Web.Api.Models.Response;
 using Web.Api.Presenters;
+using Web.Api.Core.Policies;
 using static System.Net.Mime.MediaTypeNames;
 namespace Web.Api.Controllers;
 
@@ -30,9 +31,9 @@ public class AuthController : ControllerBase
     }
     // POST api/auth/login
     [HttpPost("login")]
-	[Consumes(Application.Json)]
-	[ProducesResponseType(StatusCodes.Status200OK)]
-	[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [Consumes(Application.Json)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     //[ValidateAntiForgeryToken]
     public async Task<IActionResult> Login([FromBody] Models.Request.LogInRequest request)
     {
@@ -42,11 +43,11 @@ public class AuthController : ControllerBase
     }
     // POST api/auth/refreshtoken
     [HttpPost("refreshtoken")]
-	[Consumes(Application.Json)]
-	[ProducesResponseType(StatusCodes.Status200OK)]
-	[ProducesResponseType(StatusCodes.Status401Unauthorized)]
-	[ProducesResponseType(StatusCodes.Status400BadRequest)]
-	public async Task<IActionResult> RefreshToken([FromBody] Models.Request.ExchangeRefreshTokenRequest request)
+    [Consumes(Application.Json)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> RefreshToken([FromBody] Models.Request.ExchangeRefreshTokenRequest request)
     {
         if (!ModelState.IsValid) { return BadRequest(ModelState); }
         ExchangeRefreshTokenResponse response = await _mediator.Send(new ExchangeRefreshTokenCommand(request.AccessToken, request.RefreshToken));

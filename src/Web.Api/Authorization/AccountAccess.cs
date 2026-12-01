@@ -3,18 +3,10 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Web.Api.Core.Policies;
 using Web.Api.Infrastructure.Helpers;
 using Web.Api.Infrastructure.Identity;
 namespace Web.Api.Authorization;
-
-public static class AuthorizationPolicies
-{
-    /// <summary>Any signed-in user (JWT with rol = api_access).</summary>
-    public const string ApiUser = "ApiUser";
-    /// <summary>ApiUser who is also in the ASP.NET Core Identity role <see cref="AdminRole"/>.</summary>
-    public const string Admin = "Admin";
-    public const string AdminRole = "Admin";
-}
 
 /// <summary>
 /// Admin is checked against the Identity role store on every request (not a JWT claim), so adding or removing

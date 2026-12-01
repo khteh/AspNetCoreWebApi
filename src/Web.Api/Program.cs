@@ -41,6 +41,7 @@ using Web.Api;
 using Web.Api.Behaviours;
 using Web.Api.Commands;
 using Web.Api.Core.Configuration;
+using Web.Api.Core.Policies;
 using Web.Api.Extensions;
 using Web.Api.HealthChecks;
 using Microsoft.AspNetCore.Authorization;
@@ -230,32 +231,35 @@ try
     // Owner-or-admin checks for account endpoints, shared by the MVC controllers and the gRPC services.
     builder.Services.AddScoped<AccountAccess>();
     builder.Services.AddScoped<IAuthorizationHandler, AdminRequirementHandler>();
-    IConfigurationSection rateLimitsConfig = builder.Configuration.GetSection(nameof(RateLimits));
-    Log.Debug($"RateLimits configuration: {rateLimitsConfig.Value}", rateLimitsConfig.Value);
-    builder.Services.Configure<RateLimits>(rateLimitsConfig);
+    IConfigurationSection rateLimitsConfig = builder.Configuration.GetSection(nameof(SlidingWindowRateLimit));
+    Log.Debug($"SlidingWindowRateLimiterOptions configuration: {rateLimitsConfig.Value}", rateLimitsConfig.Value);
+    builder.Services.Configure<SlidingWindowRateLimit>(rateLimitsConfig); // binds the SlidingWindowRateLimiterOptions section of configuration.
     builder.Services.AddRateLimiter(options =>
     {
-        // builder.Configuration["RateLimits:IPAddressLimit"]
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.AddPolicy(RateLimitPolicies.IPAddress, context => RateLimitPartition.GetFixedWindowLimiter(
+        options.AddPolicy(RateLimitPolicies.IPAddress, context => RateLimitPartition.GetSlidingWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
+            _ => new SlidingWindowRateLimiterOptions
             {
-                PermitLimit = int.Parse(builder.Configuration["RateLimits:IPAddressLimit"]),
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
+                PermitLimit = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.IPAddressLimit)),
+                Window = TimeSpan.FromSeconds(rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.Window))),
+                SegmentsPerWindow = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.SegmentsPerWindow)),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.QueueLimit)),
             }));
         // Signed-in callers are limited per user; anonymous callers per IP address (one shared "anonymous" bucket
         // would let a few clients exhaust the limit for everyone).
-        options.AddPolicy(RateLimitPolicies.UserIdentity, context => RateLimitPartition.GetFixedWindowLimiter(
+        options.AddPolicy(RateLimitPolicies.UserIdentity, context => RateLimitPartition.GetSlidingWindowLimiter(
             context.User.Identity?.IsAuthenticated == true && !string.IsNullOrEmpty(context.User.Identity.Name)
                 ? $"user:{context.User.Identity.Name}"
                 : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
-            _ => new FixedWindowRateLimiterOptions
+            _ => new SlidingWindowRateLimiterOptions
             {
-                PermitLimit = int.Parse(builder.Configuration["RateLimits:UserIdentityLimit"]),
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
+                PermitLimit = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.IPAddressLimit)),
+                Window = TimeSpan.FromSeconds(rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.Window))),
+                SegmentsPerWindow = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.SegmentsPerWindow)),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = rateLimitsConfig.GetValue<int>(nameof(SlidingWindowRateLimit.QueueLimit)),
             }));
     });
     // The automatic CSRF protection is the recommended defense, and most apps no longer need the token-based antiforgery system.

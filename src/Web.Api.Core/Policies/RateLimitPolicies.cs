@@ -1,4 +1,4 @@
-namespace Web.Api.Helpers;
+namespace Web.Api.Core.Policies;
 
 public static class RateLimitPolicies
 {
