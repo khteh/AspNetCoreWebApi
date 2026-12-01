@@ -1,72 +1,79 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Moq;
+using Web.Api.Core.DTO;
 using Web.Api.Core.DTO.UseCaseRequests;
-using Web.Api.Core.DTO.UseCaseResponses;
+using Web.Api.Core.Helpers;
 using Web.Api.Core.Interfaces;
 using Web.Api.Core.Interfaces.Gateways.Repositories;
+using Web.Api.Core.Interfaces.Services;
 using Web.Api.Core.UseCases;
 using Xunit;
+using GatewayCodeResponse = Web.Api.Core.DTO.GatewayResponses.Repositories.CodeResponse;
+using UseCaseCodeResponse = Web.Api.Core.DTO.UseCaseResponses.CodeResponse;
 namespace Web.Api.Core.UnitTests.UseCases;
 
 public class ForgotPasswordUseCaseUnitTests
 {
+    private const string Code = "UmVzZXRDb2RlRm9yVW5pdFRlc3RzT25seQ";
+
+    private static (ForgotPasswordUseCase UseCase, Mock<IUserRepository> Repository, Mock<IEmail> Email) Create(GatewayCodeResponse repositoryResponse)
+    {
+        var repository = new Mock<IUserRepository>();
+        repository.Setup(r => r.ForgotPassword(It.IsAny<string>())).ReturnsAsync(repositoryResponse);
+        var email = new Mock<IEmail>();
+        email.Setup(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(true);
+        return (new ForgotPasswordUseCase(new Mock<ILogger<ForgotPasswordUseCase>>().Object, repository.Object, email.Object), repository, email);
+    }
+    private static IOutputPort<UseCaseCodeResponse> Capture(List<UseCaseCodeResponse> responses)
+    {
+        var port = new Mock<IOutputPort<UseCaseCodeResponse>>();
+        port.Setup(p => p.Handle(It.IsAny<UseCaseCodeResponse>())).Callback<UseCaseCodeResponse>(responses.Add).Returns(Task.CompletedTask);
+        return port.Object;
+    }
+
     [Fact]
     public async Task Handle_ForgotPassword_InvalidEmail_ShouldFail()
     {
-        // arrange
+        var (useCase, repository, email) = Create(new GatewayCodeResponse(Guid.Empty, string.Empty, false));
+        var responses = new List<UseCaseCodeResponse>();
 
-        // 1. We need to store the user data somehow
-        var mockUserRepository = new Mock<IUserRepository>();
-        mockUserRepository
-              .Setup(repo => repo.ForgotPassword(It.IsAny<string>()))
-              .ReturnsAsync(new DTO.GatewayResponses.Repositories.CodeResponse(Guid.Empty, string.Empty, false));
+        bool result = await useCase.Handle(new ForgotPasswordRequest("Hello World!!!"), Capture(responses));
 
-        // 2. The use case and star of this test
-        var useCase = new ForgotPasswordUseCase(mockUserRepository.Object);
-
-        // 3. The output port is the mechanism to pass response data from the use case to a Presenter 
-        // for final preparation to deliver back to the UI/web page/api response etc.
-        var mockOutputPort = new Mock<IOutputPort<CodeResponse>>();
-        mockOutputPort.Setup(outputPort => outputPort.Handle(It.IsAny<CodeResponse>()));
-
-        // act
-
-        // 4. We need a request model to carry data into the use case from the upper layer (UI, Controller etc.)
-        var response = await useCase.Handle(new ForgotPasswordRequest("Hello World!!!"), mockOutputPort.Object);
-
-        // assert
-        Assert.False(response);
-        mockUserRepository.Verify(factory => factory.ForgotPassword(It.IsAny<string>()), Times.Never);
-        mockOutputPort.VerifyAll();
+        Assert.False(result);
+        repository.Verify(r => r.ForgotPassword(It.IsAny<string>()), Times.Never);
+        email.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        Assert.False(Assert.Single(responses).Success);
     }
     [Fact]
-    public async Task Handle_ForgotPassword_ValidEmail_ShouldSucceed()
+    public async Task Handle_ForgotPassword_ValidEmail_EmailsTheCodeAndNeverReturnsIt()
     {
-        // arrange
+        var (useCase, repository, email) = Create(new GatewayCodeResponse(Guid.NewGuid(), Code, true));
+        var responses = new List<UseCaseCodeResponse>();
 
-        // 1. We need to store the user data somehow
-        var mockUserRepository = new Mock<IUserRepository>();
-        mockUserRepository
-              .Setup(repo => repo.ForgotPassword(It.IsAny<string>()))
-              .ReturnsAsync(new DTO.GatewayResponses.Repositories.CodeResponse(Guid.Empty, string.Empty, true));
+        bool result = await useCase.Handle(new ForgotPasswordRequest("me@email.com"), Capture(responses));
 
-        // 2. The use case and star of this test
-        var useCase = new ForgotPasswordUseCase(mockUserRepository.Object);
+        Assert.True(result);
+        email.Verify(e => e.SendEmailAsync("me@email.com", AccountEmails.ResetPasswordSubject, It.Is<string>(text => text.Contains(Code)), It.Is<string>(html => html.Contains(Code))), Times.Once);
+        UseCaseCodeResponse response = Assert.Single(responses);
+        Assert.True(response.Success);
+        Assert.True(string.IsNullOrEmpty(response.Code));
+        Assert.Equal(Guid.Empty, response.Id);
+    }
+    [Fact]
+    public async Task Handle_ForgotPassword_UnknownOrUnconfirmedEmail_ReturnsTheSameAnswerWithoutSendingAnything()
+    {
+        var (useCase, repository, email) = Create(new GatewayCodeResponse(Guid.Empty, null, false, new List<Error>() { new Error("BadRequest", "Cannot reset password of invalid user") }));
+        var responses = new List<UseCaseCodeResponse>();
 
-        // 3. The output port is the mechanism to pass response data from the use case to a Presenter 
-        // for final preparation to deliver back to the UI/web page/api response etc.
-        var mockOutputPort = new Mock<IOutputPort<CodeResponse>>();
-        mockOutputPort.Setup(outputPort => outputPort.Handle(It.IsAny<CodeResponse>()));
+        bool result = await useCase.Handle(new ForgotPasswordRequest("nobody@email.com"), Capture(responses));
 
-        // act
-
-        // 4. We need a request model to carry data into the use case from the upper layer (UI, Controller etc.)
-        var response = await useCase.Handle(new ForgotPasswordRequest("me@email.com"), mockOutputPort.Object);
-
-        // assert
-        Assert.True(response);
-        mockUserRepository.VerifyAll();
-        mockOutputPort.VerifyAll();
+        Assert.True(result); // no account enumeration
+        email.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        UseCaseCodeResponse response = Assert.Single(responses);
+        Assert.True(response.Success);
+        Assert.Equal(AccountEmails.PasswordResetRequested, response.Message);
     }
 }

@@ -11,7 +11,7 @@ using Web.Api.Presenters.Grpc;
 namespace Web.Api.Services;
 
 [AllowAnonymous] // Login and refresh token exchange are the credential endpoints. The refresh token is the credential; the access token may already be expired.
-[EnableRateLimiting(RateLimitPolicies.UserIdentity)]
+[EnableRateLimiting(RateLimitPolicies.IPAddress)] // login / refresh are anonymous: limit per client IP
 [HttpLogging(SensitiveHttpLogging.Fields)] // login / refreshtoken bodies carry passwords and tokens
 public class AuthService : Auth.AuthBase
 {

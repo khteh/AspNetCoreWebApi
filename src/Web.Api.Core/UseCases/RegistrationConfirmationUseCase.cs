@@ -12,35 +12,36 @@ using Web.Api.Core.Helpers;
 using Web.Api.Core.Interfaces;
 using Web.Api.Core.Interfaces.Gateways.Repositories;
 using Web.Api.Core.Interfaces.UseCases;
+using Web.Api.Core.Interfaces.Services;
 namespace Web.Api.Core.UseCases;
 
+/// <summary>
+/// (Re)sends the email confirmation code to the account's email address. The code is never returned to the caller or logged:
+/// receiving it is what proves ownership of the mailbox. Anonymous callers get the same answer whether or not the email is registered.
+/// </summary>
 public sealed class RegistrationConfirmationUseCase : IRegistrationConfirmationUseCase
 {
     private readonly ILogger<RegistrationConfirmationUseCase> _logger;
     private readonly IUserRepository _userRepository;
-    public RegistrationConfirmationUseCase(ILogger<RegistrationConfirmationUseCase> logger, IUserRepository userRepository) => (_logger, _userRepository) = (logger, userRepository);
+    private readonly IEmail _email;
+    public RegistrationConfirmationUseCase(ILogger<RegistrationConfirmationUseCase> logger, IUserRepository userRepository, IEmail email) => (_logger, _userRepository, _email) = (logger, userRepository, email);
     public async Task<bool> Handle(RegistrationConfirmationRequest message, IOutputPort<CodeResponse> outputPort)
     {
-        if (!string.IsNullOrEmpty(message.Email) && EmailValidation.IsValidEmail(message.Email))
+        if (string.IsNullOrEmpty(message.Email) || !EmailValidation.IsValidEmail(message.Email))
         {
-            DTO.GatewayResponses.Repositories.CodeResponse response = await _userRepository.RegistrationConfirmation(message.Email);
-            if (response.Success)
-                _logger.LogInformation($"{nameof(RegistrationConfirmationUseCase)} Successfully confirm user registration of Id: {response.Id}, ConfirmationCode: {response.Code}");
-            else if (response != null && response.Errors != null && response.Errors.Any())
-            {
-                StringBuilder sb = new StringBuilder();
-                foreach (DTO.Error error in response.Errors)
-                    sb.Append($"{error.Code} {error.Description}");
-                _logger.LogError($"{nameof(RegistrationConfirmationUseCase)} Failed to confirm user registration of Id: {response.Id}, ConfirmationCode: {response.Code}, reasons: reasons: {sb.ToString()}");
-            }
-            string errMsg = response!.Errors != null && response.Errors.Any() ? response.Errors.First().Description : string.Empty;
-            await outputPort.Handle(new CodeResponse(response.Id, response.Code, response.Success, errMsg, response.Errors));
-            return response.Success;
-        }
-        else
-        {
-            await outputPort.Handle(new CodeResponse(Guid.Empty, string.Empty, false, $"Invalid Email {message.Email}!", new List<Error>() { new Error(HttpStatusCode.BadRequest.ToString(), $"Invalid Email {message.Email}!") }));
+            await outputPort.Handle(new CodeResponse(Guid.Empty, null, false, "Invalid email!", new List<Error>() { new Error(HttpStatusCode.BadRequest.ToString(), "Invalid email!") }));
             return false;
         }
+        DTO.GatewayResponses.Repositories.CodeResponse response = await _userRepository.RegistrationConfirmation(message.Email);
+        if (response.Success && !string.IsNullOrEmpty(response.Code))
+        {
+            (string text, string html) = AccountEmails.ConfirmEmail(response.Id.ToString(), response.Code);
+            if (!await _email.SendEmailAsync(message.Email, AccountEmails.ConfirmEmailSubject, text, html))
+                _logger.LogError($"{nameof(RegistrationConfirmationUseCase)} Failed to send the confirmation email of user Id: {response.Id}");
+        }
+        else if (!response.Success)
+            _logger.LogInformation($"{nameof(RegistrationConfirmationUseCase)} No confirmation email sent: {response.Errors?.FirstOrDefault()?.Description}");
+        await outputPort.Handle(new CodeResponse(Guid.Empty, null, true, AccountEmails.ConfirmationRequested));
+        return true;
     }
 }

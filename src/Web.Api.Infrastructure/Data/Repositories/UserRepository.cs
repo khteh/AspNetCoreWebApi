@@ -393,39 +393,41 @@ public class UserRepository : EfRepository<User>, IUserRepository
             return new PasswordResponse(Guid.Empty, false, new List<Error>() { new Error(HttpStatusCode.BadRequest.ToString(), $"Trying to reset password of invalid user {id}!") });
         }
     }
+    /// <summary>
+    /// Forgot-password completion, called anonymously: an unknown email, an undecodable code and a wrong code all get the same
+    /// "Invalid token" answer, and no user id is returned on failure, so the endpoint cannot be used to discover accounts.
+    /// </summary>
     public async Task<PasswordResponse> ResetPassword(string email, string password, string code)
     {
+        List<Error> invalidToken = new List<Error>() { new Error("InvalidToken", "Invalid token.") };
         AppUser? user = await _userManager.FindByEmailAsync(email);
-        if (user != null)
+        if (user == null)
         {
-            IdentityResult result = await _userManager.ResetPasswordAsync(user, Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code)), password);
-            if (result.Succeeded)
-            {
-                result = await _userManager.ResetAccessFailedCountAsync(user);
-                if (!result.Succeeded)
-                {
-                    StringBuilder sb = new StringBuilder();
-                    foreach (IdentityError error in result.Errors)
-                        sb.AppendLine($"{error.Code} {error.Description}");
-                    _logger.LogError($"{nameof(ResetPassword)} failed to reset access failed count of user {user.Id}! {sb.ToString()}");
-                    return new PasswordResponse(Guid.Parse(user.Id), result.Succeeded, result.Succeeded ? null : result.Errors.Select(e => new Error(e.Code, e.Description)).ToList());
-                }
-            }
-            else
-            {
-                StringBuilder sb = new StringBuilder();
-                foreach (IdentityError error in result.Errors)
-                    sb.AppendLine($"{error.Code} {error.Description}");
-                _logger.LogError($"{nameof(ResetPassword)} failed to reset password of user {user.Id}! {sb.ToString()}");
-                return new PasswordResponse(Guid.Parse(user.Id), result.Succeeded, result.Succeeded ? null : result.Errors.Select(e => new Error(e.Code, e.Description)).ToList());
-            }
-            return new PasswordResponse(Guid.Parse(user.Id), result.Succeeded, result.Succeeded ? null : result.Errors.Select(e => new Error(e.Code, e.Description)).ToList());
+            _logger.LogWarning($"{nameof(ResetPassword)} password reset requested for an unknown email.");
+            return new PasswordResponse(Guid.Empty, false, invalidToken);
         }
-        else
+        string decodedCode;
+        try
         {
-            _logger.LogError($"Trying to reset password of  invalid user {email}!");
-            return new PasswordResponse(Guid.Empty, false, new List<Error>() { new Error(HttpStatusCode.BadRequest.ToString(), $"Trying to reset password of invalid user {email}!") });
+            decodedCode = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code));
         }
+        catch (FormatException)
+        {
+            return new PasswordResponse(Guid.Empty, false, invalidToken);
+        }
+        IdentityResult result = await _userManager.ResetPasswordAsync(user, decodedCode, password);
+        if (!result.Succeeded)
+        {
+            _logger.LogError($"{nameof(ResetPassword)} failed to reset password of user {user.Id}! {string.Join("; ", result.Errors.Select(e => $"{e.Code} {e.Description}"))}");
+            return new PasswordResponse(Guid.Empty, false, result.Errors.Select(e => new Error(e.Code, e.Description)).ToList());
+        }
+        result = await _userManager.ResetAccessFailedCountAsync(user);
+        if (!result.Succeeded)
+        {
+            _logger.LogError($"{nameof(ResetPassword)} failed to reset access failed count of user {user.Id}! {string.Join("; ", result.Errors.Select(e => $"{e.Code} {e.Description}"))}");
+            return new PasswordResponse(Guid.Empty, false, result.Errors.Select(e => new Error(e.Code, e.Description)).ToList());
+        }
+        return new PasswordResponse(Guid.Parse(user.Id), true, null);
     }
     public async Task<CodeResponse> ForgotPassword(string email)
     {
@@ -507,12 +509,11 @@ public class UserRepository : EfRepository<User>, IUserRepository
                 _logger.LogError($"{nameof(UserRepository)}.{nameof(RegistrationConfirmation)} Invalid user IdentityId {user.Id}!");
                 return new CodeResponse(Guid.Empty, null, false, new List<Error>() { new Error(HttpStatusCode.BadRequest.ToString(), $"Cannot reset password of invalid user {email}!") });
             }
-            string code = string.Empty;
-            if (_userManager.Options.SignIn.RequireConfirmedAccount)
-            {
-                code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-                code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-            }
+            // Already confirmed: nothing to send. Otherwise always generate a code: a confirmed email gates forgot-password and change-email.
+            if (await _userManager.IsEmailConfirmedAsync(user))
+                return new CodeResponse(Guid.Parse(user.Id), string.Empty, true);
+            string code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+            code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
             return new CodeResponse(Guid.Parse(user.Id), code, true);
         }
         catch (Exception e)
@@ -547,13 +548,22 @@ public class UserRepository : EfRepository<User>, IUserRepository
             AppUser? appUser = await _userManager.FindByIdAsync(identityId);
             if (appUser != null)
             {
-                IdentityResult identityResult = await _userManager.ConfirmEmailAsync(appUser, Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code)));
+                string decodedCode;
+                try
+                {
+                    decodedCode = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code));
+                }
+                catch (FormatException)
+                {
+                    return new FindUserResponse(Guid.Empty, null, false, new List<Error>() { new Error(HttpStatusCode.BadRequest.ToString(), "Invalid code!") });
+                }
+                IdentityResult identityResult = await _userManager.ConfirmEmailAsync(appUser, decodedCode);
                 return !identityResult.Succeeded ?
                     new FindUserResponse(Guid.Empty, null, false, identityResult.Errors.Select(e => new Error(e.Code, e.Description)).ToList())
                     : new FindUserResponse(Guid.Parse(appUser.Id), await getUser(appUser), identityResult.Succeeded, identityResult.Errors.Select(e => new Error(e.Code, e.Description)).ToList());
             }
             else
-                _logger.LogError($"{nameof(UserRepository)}.{nameof(ConfirmEmail)} Invalid user email confirmation! Id: {identityId}, code: {code}");
+                _logger.LogError($"{nameof(UserRepository)}.{nameof(ConfirmEmail)} Invalid user email confirmation! Id: {identityId}");
             return new FindUserResponse(Guid.Empty, null, false, new List<Error>() { new Error(HttpStatusCode.BadRequest.ToString(), $"Cannot add confirm email of invalid user {identityId}!") });
         }
         catch (Exception e)

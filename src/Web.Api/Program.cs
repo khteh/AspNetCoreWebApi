@@ -43,6 +43,8 @@ using Web.Api.Commands;
 using Web.Api.Core.Configuration;
 using Web.Api.Extensions;
 using Web.Api.HealthChecks;
+using Microsoft.AspNetCore.Authorization;
+using Web.Api.Authorization;
 using Web.Api.Helpers;
 using Web.Api.Hubs;
 using Web.Api.Infrastructure;
@@ -212,12 +214,22 @@ try
     // api user claim policy
     builder.Services.AddAuthorization(options =>
     {
-        options.AddPolicy("ApiUser", policy =>
+        options.AddPolicy(AuthorizationPolicies.ApiUser, policy =>
         {
             policy.RequireAuthenticatedUser();
             policy.RequireClaim(Constants.Strings.JwtClaimIdentifiers.Rol, Constants.Strings.JwtClaims.ApiAccess);
         });
+        // ApiUser in the Identity role "Admin" (checked against the role store on every request).
+        options.AddPolicy(AuthorizationPolicies.Admin, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+            policy.RequireClaim(Constants.Strings.JwtClaimIdentifiers.Rol, Constants.Strings.JwtClaims.ApiAccess);
+            policy.AddRequirements(new AdminRequirement());
+        });
     });
+    // Owner-or-admin checks for account endpoints, shared by the MVC controllers and the gRPC services.
+    builder.Services.AddScoped<AccountAccess>();
+    builder.Services.AddScoped<IAuthorizationHandler, AdminRequirementHandler>();
     IConfigurationSection rateLimitsConfig = builder.Configuration.GetSection(nameof(RateLimits));
     Log.Debug($"RateLimits configuration: {rateLimitsConfig.Value}", rateLimitsConfig.Value);
     builder.Services.Configure<RateLimits>(rateLimitsConfig);
@@ -233,8 +245,12 @@ try
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+        // Signed-in callers are limited per user; anonymous callers per IP address (one shared "anonymous" bucket
+        // would let a few clients exhaust the limit for everyone).
         options.AddPolicy(RateLimitPolicies.UserIdentity, context => RateLimitPartition.GetFixedWindowLimiter(
-            context.User.Identity?.Name ?? "anonymous",
+            context.User.Identity?.IsAuthenticated == true && !string.IsNullOrEmpty(context.User.Identity.Name)
+                ? $"user:{context.User.Identity.Name}"
+                : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = int.Parse(builder.Configuration["RateLimits:UserIdentityLimit"]),

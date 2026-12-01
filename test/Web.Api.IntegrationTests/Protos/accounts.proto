@@ -3,10 +3,18 @@ option csharp_namespace = "Web.Api.Identity.Accounts";
 package Web.Api.Identity.Accounts;
 import "Protos/response.proto";
 import "Protos/user.proto";
+// Access rules (same as the REST AccountsController):
+// - Anonymous: Register, RegistrationConfirmation, ConfirmEmail, ForgotPassword, ResetPassword with email + code.
+//   One-time codes are only ever emailed to the account's address, never returned.
+// - Own account (or Admin): ChangePassword (own account only), Delete, FindById / FindByUserName / FindByEmail.
+// - Admin only: ResetPassword by id, Lock, UnLock.
 service Accounts {
     rpc Register (RegisterUserRequest) returns (UserResponse);
-    rpc RegistrationConfirmation (StringInputParameter) returns (CodeResponse);
+    // Emails the confirmation code to the address (input: email). The response never contains the code.
+    rpc RegistrationConfirmation (StringInputParameter) returns (Web.Api.Identity.Response);
     rpc ConfirmEmail (ConfirmEmailRequest) returns (Web.Api.Identity.Response);
+    // Emails a password reset code to a confirmed address (input: email). The response never contains the code.
+    rpc ForgotPassword (StringInputParameter) returns (Web.Api.Identity.Response);
     rpc ChangePassword (ChangePasswordRequest) returns (Web.Api.Identity.Response);
     rpc ResetPassword (ResetPasswordRequest) returns (Web.Api.Identity.Response);
     rpc Lock (StringInputParameter) returns (Web.Api.Identity.Response);
@@ -49,9 +57,6 @@ message ResetPasswordRequest {
 message ConfirmEmailRequest {
     string id = 1;
     string code = 2;
-}
-message CodeResponse {
-    string code = 1;
 }
 message UserResponse {
     string id = 1;

@@ -69,10 +69,26 @@ export NODE_USE_SYSTEM_CA=1
 The HMAC-SHA512 key that signs and validates JWTs (`AuthSettings:SecretKey`) is **not** stored in this repository.
 
 - Development: if no key is configured, a random 64-byte key is generated on first run and kept outside the repository at `~/.local/share/AspNetCoreWebApi/jwt-signing-key` (Linux) or `%LOCALAPPDATA%\AspNetCoreWebApi\jwt-signing-key` (Windows). Delete the file to get a new key. Alternatively: `dotnet user-secrets set "AuthSettings:SecretKey" "<key>"` from `src/Web.Api`.
+- IntegrationTests: if no key is configured, a random 64-byte key is generated once per test process and kept in memory only (all test hosts in the run share it). Nothing is committed or written to disk.
 - Every other environment: set the environment variable `AuthSettings__SecretKey` (e.g. from a Kubernetes Secret or a vault). Startup fails if it is missing or shorter than 64 bytes.
 - Generate a key: `openssl rand -base64 64 | tr -d '\n'` (Linux) or `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))` (PowerShell).
 
 Refresh tokens are stored as SHA-512 hashes, are single-use (rotated on every exchange), and presenting an invalid refresh token with a valid access token revokes all of that user's refresh tokens. `/api/auth/login`, `/api/auth/refreshtoken` and the gRPC `Auth` service are rate limited per client IP.
+
+# Account Endpoints Access
+
+The REST `AccountsController` and the gRPC `Accounts` service apply the same rules:
+
+| Access | Endpoints |
+|---|---|
+| Anonymous | register, registration confirmation, confirm email, forgot password, reset password with email + code |
+| Own account, or Admin | delete, find by id / username / email |
+| Own account only | change password |
+| Admin only (Identity role `Admin`) | reset password by id, lock, unlock |
+
+- Email confirmation and password reset codes are only ever **emailed** to the account's address. They are never returned in a response or written to logs. Anonymous endpoints give the same answer whether or not an email address is registered.
+- Emails are sent only in `Staging` and `Production`. Other environments log the recipient and subject only; integration tests replace the sender with a mock (`MockEmail`).
+- Admin is checked against the Identity role store on every request, so granting or removing the role takes effect immediately.
 
 # Swagger Enabled
 

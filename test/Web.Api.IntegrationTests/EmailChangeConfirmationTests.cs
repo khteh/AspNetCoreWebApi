@@ -19,10 +19,11 @@ public class EmailChangeConfirmationTests
             {
                 var scopedServices = scope.ServiceProvider;
                 UserManager<AppUser> um = scopedServices.GetRequiredService<UserManager<AppUser>>();
-                AppUser user = await um.FindByNameAsync("deleteme");
+                // ChangeEmailAsync updates the user, so use this class's own user (deleteme is deleted by another test class).
+                AppUser user = await um.FindByNameAsync("changeemailuser");
                 Assert.NotNull(user);
-                string code = await um.GenerateChangeEmailTokenAsync(user, "deleteme@me.com");
-                IdentityResult identityResult = await um.ChangeEmailAsync(user, "deleteme@me.com", code);
+                string code = await um.GenerateChangeEmailTokenAsync(user, "changeemail_new@email.com");
+                IdentityResult identityResult = await um.ChangeEmailAsync(user, "changeemail_new@email.com", code);
                 Assert.True(identityResult.Succeeded);
             }
             catch (Exception ex)
@@ -39,10 +40,11 @@ public class EmailChangeConfirmationTests
             {
                 var scopedServices = scope.ServiceProvider;
                 UserManager<AppUser> um = scopedServices.GetRequiredService<UserManager<AppUser>>();
-                AppUser user = await um.FindByNameAsync("testuser");
+                // Expected to fail, but if it ever succeeded it would modify the user: use this class's own user, never the shared testuser.
+                AppUser user = await um.FindByNameAsync("changeemailuser");
                 Assert.NotNull(user);
-                string code = await um.GenerateChangeEmailTokenAsync(user, "testuser_new@email.com");
-                IdentityResult identityResult = await um.ChangeEmailAsync(user, "testuser_should_fail@email.com", code);
+                string code = await um.GenerateChangeEmailTokenAsync(user, "changeemail_other@email.com");
+                IdentityResult identityResult = await um.ChangeEmailAsync(user, "changeemail_should_fail@email.com", code);
                 Assert.False(identityResult.Succeeded);
             }
             catch (Exception ex)

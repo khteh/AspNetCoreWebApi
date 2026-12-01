@@ -15,7 +15,7 @@ namespace Web.Api.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [AllowAnonymous] // Login and refresh token exchange are the credential endpoints. The refresh token is the credential; the access token may already be expired.
-[EnableRateLimiting(RateLimitPolicies.UserIdentity)]
+[EnableRateLimiting(RateLimitPolicies.IPAddress)] // login / refresh are anonymous: limit per client IP
 [HttpLogging(SensitiveHttpLogging.Fields)] // login / refreshtoken bodies carry passwords and tokens
 public class AuthController : ControllerBase
 {

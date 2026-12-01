@@ -21,7 +21,8 @@ public class EmailConfirmationCodeTests
             {
                 var scopedServices = scope.ServiceProvider;
                 UserManager<AppUser> um = scopedServices.GetRequiredService<UserManager<AppUser>>();
-                AppUser user = await um.FindByNameAsync("testuser");
+                // ConfirmEmailAsync updates the user, so use this class's own user; testuser is shared and read-only.
+                AppUser user = await um.FindByNameAsync("emailconfirmuser");
                 Assert.NotNull(user);
                 string code = await um.GenerateEmailConfirmationTokenAsync(user);
                 code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
@@ -48,7 +49,8 @@ public class EmailConfirmationCodeTests
                 string code = await um.GenerateEmailConfirmationTokenAsync(user);
                 code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
                 code = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code));
-                AppUser user1 = await um.FindByNameAsync("deleteme");
+                // Token generated for testuser (read-only) must not confirm another user. deleteme is owned (and deleted) by another test class.
+                AppUser user1 = await um.FindByNameAsync("emailconfirmuser");
                 Assert.NotNull(user1);
                 IdentityResult identityResult = await um.ConfirmEmailAsync(user1, code);
                 Assert.False(identityResult.Succeeded);

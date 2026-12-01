@@ -21,6 +21,11 @@ public static class InfrastructureServices
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection service, IConfiguration configuration, IWebHostEnvironment env, bool isIntegrationTest = false)
     {
+        // Real emails only in Staging and Production. Everywhere else nothing is sent (and integration tests replace IEmail with a mock).
+        if (env.IsStaging() || env.IsProduction())
+            service.AddScoped<IEmail, EmailHelper>();
+        else
+            service.AddScoped<IEmail, SuppressedEmail>();
         service.AddScoped<ICacheRepository, CacheRepository>()
                 .AddScoped<IUserRepository, UserRepository>()
                 .AddSingleton<IJwtFactory, JwtFactory>()

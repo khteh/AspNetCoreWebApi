@@ -1,76 +1,88 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
-using Castle.Core.Logging;
 using Microsoft.Extensions.Logging;
 using Moq;
-using Web.Api.Core.DTO.GatewayResponses.Repositories;
+using Web.Api.Core.DTO;
 using Web.Api.Core.DTO.UseCaseRequests;
+using Web.Api.Core.Helpers;
 using Web.Api.Core.Interfaces;
 using Web.Api.Core.Interfaces.Gateways.Repositories;
+using Web.Api.Core.Interfaces.Services;
 using Web.Api.Core.UseCases;
 using Xunit;
+using GatewayCodeResponse = Web.Api.Core.DTO.GatewayResponses.Repositories.CodeResponse;
+using UseCaseCodeResponse = Web.Api.Core.DTO.UseCaseResponses.CodeResponse;
 namespace Web.Api.Core.UnitTests.UseCases;
 
 public class RegistrationConfirmationUseCaseUnitTests
 {
-    [Fact]
-    public async Task Handle_GivenValidRegistrationDetails_ShouldSucceed()
+    private const string Code = "Q2ZESjhBTTZjc2VKZm1aRWdVaFlPdkZLeUhvZXR0WF8w";
+    private static readonly Guid UserId = Guid.Parse("41532945-599e-4910-9599-0e7402017fbe");
+
+    private static (RegistrationConfirmationUseCase UseCase, Mock<IUserRepository> Repository, Mock<IEmail> Email, List<UseCaseCodeResponse> Responses) Create(GatewayCodeResponse repositoryResponse)
     {
-        // arrange
+        var repository = new Mock<IUserRepository>();
+        repository.Setup(r => r.RegistrationConfirmation(It.IsAny<string>())).ReturnsAsync(repositoryResponse);
+        var email = new Mock<IEmail>();
+        email.Setup(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(true);
+        var responses = new List<UseCaseCodeResponse>();
+        return (new RegistrationConfirmationUseCase(new Mock<ILogger<RegistrationConfirmationUseCase>>().Object, repository.Object, email.Object), repository, email, responses);
+    }
+    private static IOutputPort<UseCaseCodeResponse> Capture(List<UseCaseCodeResponse> responses)
+    {
+        var port = new Mock<IOutputPort<UseCaseCodeResponse>>();
+        port.Setup(p => p.Handle(It.IsAny<UseCaseCodeResponse>())).Callback<UseCaseCodeResponse>(responses.Add).Returns(Task.CompletedTask);
+        return port.Object;
+    }
 
-        // 1. We need to store the user data somehow
-        var mockUserRepository = new Mock<IUserRepository>();
-        mockUserRepository
-              .Setup(repo => repo.RegistrationConfirmation(It.IsAny<string>()))
-              .ReturnsAsync(new CodeResponse(Guid.Empty, string.Empty, true));
+    [Fact]
+    public async Task Handle_RegisteredUnconfirmedEmail_EmailsTheCodeAndNeverReturnsIt()
+    {
+        var (useCase, repository, email, responses) = Create(new GatewayCodeResponse(UserId, Code, true));
 
-        var mockLogger = new Mock<ILogger<RegistrationConfirmationUseCase>>();
-        // 2. The use case and star of this test
-        var useCase = new RegistrationConfirmationUseCase(mockLogger.Object, mockUserRepository.Object);
+        bool result = await useCase.Handle(new RegistrationConfirmationRequest("me@email.com"), Capture(responses));
 
-        // 3. The output port is the mechanism to pass response data from the use case to a Presenter 
-        // for final preparation to deliver back to the UI/web page/api response etc.
-        var mockOutputPort = new Mock<IOutputPort<UseCaseResponseMessage>>();
-        mockOutputPort.Setup(outputPort => outputPort.Handle(It.IsAny<UseCaseResponseMessage>()));
-
-        // act
-
-        // 4. We need a request model to carry data into the use case from the upper layer (UI, Controller etc.)
-        var response = await useCase.Handle(new RegistrationConfirmationRequest("me@email.com"), mockOutputPort.Object);
-
-        // assert
-        Assert.True(response);
-        mockUserRepository.VerifyAll();
-        mockOutputPort.VerifyAll();
+        Assert.True(result);
+        email.Verify(e => e.SendEmailAsync("me@email.com", AccountEmails.ConfirmEmailSubject,
+            It.Is<string>(text => text.Contains(Code) && text.Contains(UserId.ToString())), It.Is<string>(html => html.Contains(Code))), Times.Once);
+        UseCaseCodeResponse response = Assert.Single(responses);
+        Assert.True(response.Success);
+        Assert.True(string.IsNullOrEmpty(response.Code));
+        Assert.Equal(Guid.Empty, response.Id);
     }
     [Fact]
-    public async Task Handle_GivenInValidRegistrationDetails_ShouldFail()
+    public async Task Handle_UnknownEmail_ReturnsTheSameAnswerWithoutSendingAnything()
     {
-        // arrange
+        var (useCase, repository, email, responses) = Create(new GatewayCodeResponse(Guid.Empty, null, false, new List<Error>() { new Error("BadRequest", "Invalid user") }));
 
-        // 1. We need to store the user data somehow
-        var mockUserRepository = new Mock<IUserRepository>();
-        mockUserRepository
-              .Setup(repo => repo.RegistrationConfirmation(It.IsAny<string>()))
-              .ReturnsAsync(new CodeResponse(Guid.Empty, string.Empty, true));
+        bool result = await useCase.Handle(new RegistrationConfirmationRequest("nobody@email.com"), Capture(responses));
 
-        var mockLogger = new Mock<ILogger<RegistrationConfirmationUseCase>>();
-        // 2. The use case and star of this test
-        var useCase = new RegistrationConfirmationUseCase(mockLogger.Object, mockUserRepository.Object);
+        Assert.True(result); // no account enumeration
+        email.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        UseCaseCodeResponse response = Assert.Single(responses);
+        Assert.True(response.Success);
+        Assert.Equal(AccountEmails.ConfirmationRequested, response.Message);
+    }
+    [Fact]
+    public async Task Handle_AlreadyConfirmedEmail_SendsNothing()
+    {
+        var (useCase, repository, email, responses) = Create(new GatewayCodeResponse(UserId, string.Empty, true));
 
-        // 3. The output port is the mechanism to pass response data from the use case to a Presenter 
-        // for final preparation to deliver back to the UI/web page/api response etc.
-        var mockOutputPort = new Mock<IOutputPort<UseCaseResponseMessage>>();
-        mockOutputPort.Setup(outputPort => outputPort.Handle(It.IsAny<UseCaseResponseMessage>()));
+        Assert.True(await useCase.Handle(new RegistrationConfirmationRequest("me@email.com"), Capture(responses)));
 
-        // act
+        email.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+    [Fact]
+    public async Task Handle_InvalidEmail_ShouldFail()
+    {
+        var (useCase, repository, email, responses) = Create(new GatewayCodeResponse(UserId, Code, true));
 
-        // 4. We need a request model to carry data into the use case from the upper layer (UI, Controller etc.)
-        var response = await useCase.Handle(new RegistrationConfirmationRequest("email"), mockOutputPort.Object);
+        bool result = await useCase.Handle(new RegistrationConfirmationRequest("email"), Capture(responses));
 
-        // assert
-        Assert.False(response);
-        mockUserRepository.Verify(factory => factory.RegistrationConfirmation(It.IsAny<string>()), Times.Never);
-        mockOutputPort.VerifyAll();
+        Assert.False(result);
+        repository.Verify(r => r.RegistrationConfirmation(It.IsAny<string>()), Times.Never);
+        email.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        Assert.False(Assert.Single(responses).Success);
     }
 }

@@ -48,11 +48,28 @@ public sealed class JwtSigningKeyTests : IDisposable
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
-    [InlineData("IntegrationTests")]
     public void GetOrCreate_MissingKeyOutsideDevelopment_Throws(string environment)
     {
         Assert.Throws<InvalidOperationException>(() => JwtSigningKey.GetOrCreate(Config(null), Env(environment), KeyPath));
         Assert.False(File.Exists(KeyPath));
+    }
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void GetOrCreate_MissingKeyInIntegrationTests_GeneratesInMemoryKeySharedByTheProcess(string configured)
+    {
+        string first = JwtSigningKey.GetOrCreate(Config(configured), Env(JwtSigningKey.IntegrationTestsEnvironment), KeyPath);
+        string second = JwtSigningKey.GetOrCreate(Config(configured), Env(JwtSigningKey.IntegrationTestsEnvironment), KeyPath);
+
+        Assert.Equal(JwtSigningKey.MinKeyBytes, Convert.FromBase64String(first).Length);
+        Assert.Equal(first, second); // every test host in the process gets the same key
+        Assert.False(File.Exists(KeyPath)); // never written to disk
+    }
+    [Fact]
+    public void GetOrCreate_ConfiguredKeyInIntegrationTests_IsReturnedAsIs()
+    {
+        string configured = new string('t', JwtSigningKey.MinKeyBytes);
+        Assert.Equal(configured, JwtSigningKey.GetOrCreate(Config(configured), Env(JwtSigningKey.IntegrationTestsEnvironment), KeyPath));
     }
     [Fact]
     public void GetOrCreate_MissingKeyInDevelopment_GeneratesOnceAndReuses()

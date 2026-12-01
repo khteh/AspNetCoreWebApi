@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Net;
@@ -13,6 +14,7 @@ using System.Net.Security;
 using System.Threading;
 using System.Threading.Tasks;
 using Web.Api.Core.Configuration;
+using Web.Api.Core.Interfaces.Services;
 using Web.Api.Infrastructure.Data;
 using Web.Api.Infrastructure.Identity;
 using Web.Api.IntegrationTests;
@@ -31,6 +33,8 @@ public class CustomWebApplicationFactory<TStartup> : WebApplicationFactory<TStar
     /// Always HTTPS: over http:// UseHttpsRedirection (https_port 4433) answers 307, and the redirect drops the Authorization header.
     /// Cheap (no sockets), so create one per test, e.g. in the test class constructor.
     /// </summary>
+    /// <summary>Every email the application "sends" from this test host (IEmail is mocked: nothing leaves the process).</summary>
+    public MockEmail Emails { get; } = new MockEmail();
     public HttpClient CreateHttpsClient()
     {
         HttpClient client = CreateClient(new WebApplicationFactoryClientOptions
@@ -54,6 +58,9 @@ public class CustomWebApplicationFactory<TStartup> : WebApplicationFactory<TStar
         builder.UseTestServer();
         builder.ConfigureServices((context, services) =>
         {
+            // Mock email: one-time codes are only delivered by email, so tests read them from here.
+            services.RemoveAll<IEmail>();
+            services.AddSingleton<IEmail>(Emails);
             // Create a new service provider.
             services.AddScoped<SignInManager<AppUser>>();
             services.AddScoped<ILogger<CustomWebApplicationFactory<TStartup>>>(provider =>
@@ -95,45 +102,21 @@ public class CustomWebApplicationFactory<TStartup> : WebApplicationFactory<TStar
         /* https://github.com/dotnet/aspnetcore/issues/61871
          * The HttpClient used with WebApplicationFactory uses an in-memory transport, so no actual network communication happens so I don't think it'll make any difference if you change it.
          */
-        using (var scope = Services.CreateScope())
-            try
-            {
-                var scopedServices = scope.ServiceProvider;
-                var appDb = scopedServices.GetRequiredService<AppDbContext>();
-                var identityDb = scopedServices.GetRequiredService<AppIdentityDbContext>();
-                ILogger logger = scopedServices.GetRequiredService<ILogger<CustomWebApplicationFactory<TStartup>>>();
-                //ILogger logger = loggerFactory.CreateLogger<CustomWebApplicationFactory<TStartup>>();
-                // Ensure the database is created.
-                await appDb.Database.EnsureCreatedAsync();
-                await identityDb.Database.EnsureCreatedAsync();
-                // Seed the database with test data.
-                logger.LogDebug($"{nameof(InitializeAsync)} populate test data...");
-                // Remove leftovers from a previous run that never reached DisposeAsync (e.g. debugger stopped),
-                // otherwise registering "johndoe" etc. fails with DuplicateUserName (400).
-                await SeedData.CleanUpTestData(identityDb, appDb);
-                await SeedData.CleanUpGrpcTestData(identityDb, appDb);
-                await SeedData.PopulateTestData(identityDb, appDb);
-                await SeedData.PopulateGrpcTestData(identityDb, appDb); // testusergrpc, deletemegrpc for the gRPC service tests
-            }
-            catch (Exception ex)
-            {
-                WriteLine($"{nameof(InitializeAsync)} exception! {ex}");
-                throw;
-            }
+        try
+        {
+            // Seed once for all test hosts in this run (CustomWebApplicationFactory, GRPCApplicationFactory, MCPApplicationFactory).
+            await TestDatabase.AcquireAsync(Services);
+        }
+        catch (Exception ex)
+        {
+            WriteLine($"{nameof(InitializeAsync)} exception! {ex}");
+            throw;
+        }
     }
     public async override ValueTask DisposeAsync()
     {
-        //var sp = _services.BuildServiceProvider();
-        // Create a scope to obtain a reference to the database contexts
-        //using (var scope = _sp.CreateScope())
-        using (var scope = Services.CreateScope())
-        {
-            var scopedServices = scope.ServiceProvider;
-            var appDb = scopedServices.GetRequiredService<AppDbContext>();
-            var identityDb = scopedServices.GetRequiredService<AppIdentityDbContext>();
-            await SeedData.CleanUpTestData(identityDb, appDb);
-            await SeedData.CleanUpGrpcTestData(identityDb, appDb);
-        }
+        // Clean up once, when the last test host is disposed.
+        await TestDatabase.ReleaseAsync(Services);
         await base.DisposeAsync();
         GC.SuppressFinalize(this);
     }

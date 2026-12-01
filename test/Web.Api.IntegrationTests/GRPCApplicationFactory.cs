@@ -30,6 +30,7 @@ public class GRPCApplicationFactory<TStartup> : CustomWebApplicationFactory<TSta
     public GrpcChannel GrpcChannel { get => _grpcChannel; }
     public async override ValueTask InitializeAsync()
     {
+        await base.InitializeAsync(); // registers this host with TestDatabase (seeding itself happens once per run)
         // If you need explicit certificate validation handling in tests:
         var handler = new HttpClientHandler()
         {
