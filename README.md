@@ -1,6 +1,6 @@
 # AspNetCoreWebApi
 
-An ASP.NET 11.0 Web API, SignalR and GRPC project using Clean Architecture to quickly bootstrap new projects. Includes Identity, JWT authentication w/ refresh tokens. The design of the application is driven by both Domain-Driven-Design and Clean Architecture (https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html). It makes use of Command and Decorator pattern, and MediatR for in-process synchronous messaging. 320 test cases and counting!
+An ASP.NET 11.0 Web API, SignalR and GRPC project using Clean Architecture to quickly bootstrap new projects. Includes Identity, JWT authentication w/ refresh tokens. The design of the application is driven by both Domain-Driven-Design and Clean Architecture (https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html). It makes use of Command and Decorator pattern, and MediatR for in-process synchronous messaging. 350 test cases and counting!
 
 # Development environment
 
@@ -79,12 +79,12 @@ Refresh tokens are stored as SHA-512 hashes, are single-use (rotated on every ex
 
 The REST `AccountsController` and the gRPC `Accounts` service apply the same rules:
 
-| Access | Endpoints |
-|---|---|
-| Anonymous | register, registration confirmation, confirm email, forgot password, reset password with email + code |
-| Own account, or Admin | delete, find by id / username / email |
-| Own account only | change password |
-| Admin only (Identity role `Admin`) | reset password by id, lock, unlock |
+| Access                             | Endpoints                                                                                             |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Anonymous                          | register, registration confirmation, confirm email, forgot password, reset password with email + code |
+| Own account, or Admin              | delete, find by id / username / email                                                                 |
+| Own account only                   | change password                                                                                       |
+| Admin only (Identity role `Admin`) | reset password by id, lock, unlock                                                                    |
 
 - Email confirmation and password reset codes are only ever **emailed** to the account's address. They are never returned in a response or written to logs. Anonymous endpoints give the same answer whether or not an email address is registered.
 - Emails are sent only in `Staging` and `Production`. Other environments log the recipient and subject only; integration tests replace the sender with a mock (`MockEmail`).
