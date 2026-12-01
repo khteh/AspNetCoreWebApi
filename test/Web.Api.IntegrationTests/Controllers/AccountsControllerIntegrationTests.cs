@@ -131,6 +131,7 @@ public class AccountsControllerIntegrationTests
          * neither stores nor serves it from the output cache (a cached copy would bypass authorization and could leak one user's view to another).
          * So the second request is answered fresh with 200 OK instead of 304 Not Modified.
          */
+        httpResponse.EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.OK, httpResponse.StatusCode);
         stringResponse = await httpResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.False(string.IsNullOrEmpty(stringResponse));
