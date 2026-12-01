@@ -24,22 +24,23 @@ internal static class TestDatabase
         try
         {
             _hosts++;
-            if (_seeded)
-                return;
-            using IServiceScope scope = services.CreateScope();
-            AppDbContext appDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            AppIdentityDbContext identityDb = scope.ServiceProvider.GetRequiredService<AppIdentityDbContext>();
-            ILogger logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(TestDatabase));
-            await appDb.Database.EnsureCreatedAsync();
-            await identityDb.Database.EnsureCreatedAsync();
-            logger.LogDebug("Seeding integration test data (once per test run)...");
-            // Remove leftovers from a previous run that never reached cleanup (e.g. debugger stopped),
-            // otherwise registering "johndoe" etc. fails with DuplicateUserName (400).
-            await SeedData.CleanUpTestData(identityDb, appDb);
-            await SeedData.CleanUpGrpcTestData(identityDb, appDb);
-            await SeedData.PopulateTestData(identityDb, appDb);
-            await SeedData.PopulateGrpcTestData(identityDb, appDb); // testusergrpc, deletemegrpc for the gRPC service tests
-            _seeded = true;
+            if (!_seeded)
+            {
+                using IServiceScope scope = services.CreateScope();
+                AppDbContext appDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                AppIdentityDbContext identityDb = scope.ServiceProvider.GetRequiredService<AppIdentityDbContext>();
+                ILogger logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(TestDatabase));
+                await appDb.Database.EnsureCreatedAsync();
+                await identityDb.Database.EnsureCreatedAsync();
+                logger.LogDebug("Seeding integration test data (once per test run)...");
+                // Remove leftovers from a previous run that never reached cleanup (e.g. debugger stopped),
+                // otherwise registering "johndoe" etc. fails with DuplicateUserName (400).
+                await SeedData.CleanUpTestData(identityDb, appDb);
+                await SeedData.CleanUpGrpcTestData(identityDb, appDb);
+                await SeedData.PopulateTestData(identityDb, appDb);
+                await SeedData.PopulateGrpcTestData(identityDb, appDb); // testusergrpc, deletemegrpc for the gRPC service tests
+                _seeded = true;
+            }
         }
         finally
         {
@@ -51,14 +52,15 @@ internal static class TestDatabase
         await _lock.WaitAsync();
         try
         {
-            if (--_hosts > 0 || !_seeded)
-                return;
-            using IServiceScope scope = services.CreateScope();
-            AppDbContext appDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            AppIdentityDbContext identityDb = scope.ServiceProvider.GetRequiredService<AppIdentityDbContext>();
-            await SeedData.CleanUpTestData(identityDb, appDb);
-            await SeedData.CleanUpGrpcTestData(identityDb, appDb);
-            _seeded = false;
+            if (--_hosts <= 0 && _seeded)
+            {
+                using IServiceScope scope = services.CreateScope();
+                AppDbContext appDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                AppIdentityDbContext identityDb = scope.ServiceProvider.GetRequiredService<AppIdentityDbContext>();
+                await SeedData.CleanUpTestData(identityDb, appDb);
+                await SeedData.CleanUpGrpcTestData(identityDb, appDb);
+                _seeded = false;
+            }
         }
         finally
         {
