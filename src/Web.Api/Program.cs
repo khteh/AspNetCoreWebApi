@@ -353,13 +353,16 @@ try
     // EmailBasedUserIdProvider, but do not use both. 
     // Register Infrastructure Services
     builder.Services.AddInfrastructure(builder.Configuration, env, _isIntegrationTests).AddCore().AddOutputPorts();
-    if (string.IsNullOrEmpty(builder.Configuration["ConnectionStrings:Default"]))
-        throw new ArgumentNullException($"Invalid connection string!");
-    builder.Services.AddHealthChecks()
+    if (env.IsProduction() || env.IsStaging())
+    {
+        if (string.IsNullOrEmpty(builder.Configuration["ConnectionStrings:Default"]))
+            throw new ArgumentNullException($"Invalid connection string!");
+        builder.Services.AddHealthChecks()
         .AddLivenessHealthCheck("Liveness", HealthStatus.Unhealthy, new List<string>() { "live" })
         .AddReadinessHealthCheck("Readiness", HealthStatus.Unhealthy, new List<string> { "ready" })
         .AddNpgSql(builder.Configuration["ConnectionStrings:Default"], "SELECT 1;", null, "PostgreSQL Health Check", HealthStatus.Unhealthy, new List<string> { "Database" })
         .AddDbContextCheck<AppDbContext>("AppDbContext", HealthStatus.Unhealthy, new List<string> { "DbContext" });
+    }
     builder.Services.AddHostedService<StartupBackgroundService>()
         .AddSingleton<ReadinessHealthCheck>()
         .AddSingleton<LivenessHealthCheck>();
@@ -522,19 +525,22 @@ try
     app.MapGrpcService<AccountsService>();
     app.MapGrpcService<AuthService>();
     app.MapGrpcService<PingService>();
-    app.MapHealthChecks("/health/live", new HealthCheckOptions()
+    if (app.Environment.IsStaging() || app.Environment.IsProduction())
     {
-        AllowCachingResponses = false,
-        Predicate = healthCheck => healthCheck.Tags.Contains("live") || healthCheck.Tags.Contains("Database") || healthCheck.Tags.Contains("DbContext")
-    });
-    app.MapHealthChecks("/health/ready", new HealthCheckOptions()
-    {
-        AllowCachingResponses = false,
-        Predicate = healthCheck => healthCheck.Tags.Contains("ready") || healthCheck.Tags.Contains("Database") || healthCheck.Tags.Contains("DbContext")
-    });
+        app.MapHealthChecks("/health/live", new HealthCheckOptions()
+        {
+            AllowCachingResponses = false,
+            Predicate = healthCheck => healthCheck.Tags.Contains("live") || healthCheck.Tags.Contains("Database") || healthCheck.Tags.Contains("DbContext")
+        });
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions()
+        {
+            AllowCachingResponses = false,
+            Predicate = healthCheck => healthCheck.Tags.Contains("ready") || healthCheck.Tags.Contains("Database") || healthCheck.Tags.Contains("DbContext")
+        });
+    }
     IHostApplicationLifetime lifetime = app.Lifetime;
-    ReadinessHealthCheck readinessHealthCheck = app.Services.GetRequiredService<ReadinessHealthCheck>();
-    lifetime.ApplicationStarted.Register(() => AppStarted(app.Logger, readinessHealthCheck));
+    if (app.Environment.IsStaging() || app.Environment.IsProduction())
+        lifetime.ApplicationStarted.Register(() => AppStarted(app.Logger, app.Services.GetRequiredService<ReadinessHealthCheck>()));
     lifetime.ApplicationStopping.Register(() => app.Logger.LogInformation($"{typeof(Program).Assembly.GetName().Name} stopping..."));
     lifetime.ApplicationStopped.Register(() => app.Logger.LogInformation($"{typeof(Program).Assembly.GetName().Name} stopped!"));
     app.Run();

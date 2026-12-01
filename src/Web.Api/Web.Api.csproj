@@ -19,9 +19,7 @@
     <RefreshLibMan Condition="'$(RefreshLibMan)' == '' And '$(Configuration)' == 'Release'">true</RefreshLibMan>
   </PropertyGroup>
 
-  <Target Name="CleanLibManCache"
-          BeforeTargets="LibraryManagerRestore"
-          Condition="'$(RefreshLibMan)' == 'true'">
+  <Target Name="CleanLibManCache" BeforeTargets="LibraryManagerRestore" Condition="'$(RefreshLibMan)' == 'true'">
     <!-- Equivalent of `libman cache clean unpkg` -->
     <RemoveDir Directories="$(LibManCacheRoot)/unpkg" />
     <Message Importance="high" Text="Cleared LibMan unpkg cache: $(LibManCacheRoot)/unpkg" />
@@ -47,7 +45,7 @@
     <PackageReference Include="Serilog.Enrichers.HttpContext" Version="8.3.0" />
     <PackageReference Include="Serilog.Enrichers.Thread" Version="4.0.0" />
     <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
-    <PackageReference Include="Serilog.Expressions" Version="5.0.0" />
+    <PackageReference Include="Serilog.Expressions" Version="5.1.0" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.0" />
     <PackageReference Include="Serilog.Sinks.Async" Version="2.1.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
