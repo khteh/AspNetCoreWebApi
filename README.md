@@ -73,7 +73,7 @@ The HMAC-SHA512 key that signs and validates JWTs (`AuthSettings:SecretKey`) is 
 - Every other environment: set the environment variable `AuthSettings__SecretKey` (e.g. from a Kubernetes Secret or a vault). Startup fails if it is missing or shorter than 64 bytes.
 - Generate a key: `openssl rand -base64 64 | tr -d '\n'` (Linux) or `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))` (PowerShell).
 
-Refresh tokens are stored as SHA-512 hashes, are single-use (rotated on every exchange), and presenting an invalid refresh token with a valid access token revokes all of that user's refresh tokens. `/api/auth/login`, `/api/auth/refreshtoken` and the gRPC `Auth` service are rate limited per client IP.
+Refresh tokens are stored as SHA-512 hashes, are single-use (rotated on every exchange), and presenting an invalid refresh token with a valid access token revokes all of that user's refresh tokens. `/api/auth/login`, `/api/auth/refreshtoken` and the gRPC `Auth` service are rate limited per client IP. The account endpoints (REST `AccountsController` and gRPC `Accounts`) are rate limited per signed-in user, and per client IP for their anonymous endpoints. Limits are sliding windows configured in `SlidingWindowRateLimit` (`IPAddressLimit`, `UserIdentityLimit`).
 
 # Account Endpoints Access
 

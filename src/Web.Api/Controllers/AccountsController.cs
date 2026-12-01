@@ -17,7 +17,7 @@ namespace Web.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-[EnableRateLimiting(RateLimitPolicies.IPAddress)]
+[EnableRateLimiting(RateLimitPolicies.UserIdentity)] // per signed-in user; anonymous endpoints (register, confirm email, forgot / reset password) per client IP
 [HttpLogging(SensitiveHttpLogging.Fields)]
 /*
  * Access rules (same as the gRPC AccountsService):

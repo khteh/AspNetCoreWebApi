@@ -232,7 +232,7 @@ try
     builder.Services.AddScoped<AccountAccess>();
     builder.Services.AddScoped<IAuthorizationHandler, AdminRequirementHandler>();
     IConfigurationSection rateLimitsConfig = builder.Configuration.GetSection(nameof(SlidingWindowRateLimit));
-    Log.Debug($"SlidingWindowRateLimiterOptions configuration: {rateLimitsConfig.Value}", rateLimitsConfig.Value);
+    Log.Debug($"SlidingWindowRateLimiterOptions configuration: {rateLimitsConfig.Get<SlidingWindowRateLimit>()}");
     builder.Services.Configure<SlidingWindowRateLimit>(rateLimitsConfig); // binds the SlidingWindowRateLimiterOptions section of configuration.
     builder.Services.AddRateLimiter(options =>
     {
@@ -293,7 +293,7 @@ try
     builder.Services.Configure<EmailSettings>(emailSettings);
     builder.Services.AddTransient<IEmailSender, EmailSender>();
     IConfigurationSection redisCacheConfig = builder.Configuration.GetSection(nameof(RedisCache));
-    Log.Debug($"RedisCacheConfigSection: {redisCacheConfig.Value}", redisCacheConfig.Value);
+    Log.Debug($"RedisCacheConfigSection: {redisCacheConfig.Get<RedisCache>()}");
     builder.Services.Configure<RedisCache>(redisCacheConfig);
     identityBuilder = new IdentityBuilder(identityBuilder.UserType, typeof(IdentityRole), identityBuilder.Services);
     identityBuilder.AddEntityFrameworkStores<AppIdentityDbContext>().AddDefaultTokenProviders();//.AddDefaultUI();

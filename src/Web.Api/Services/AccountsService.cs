@@ -14,7 +14,7 @@ namespace Web.Api.Services;
 // Access rules: see accounts.proto (same as the REST AccountsController).
 [Authorize(Policy = AuthorizationPolicies.ApiUser)]
 [HttpLogging(SensitiveHttpLogging.Fields)]
-[EnableRateLimiting(RateLimitPolicies.IPAddress)]
+[EnableRateLimiting(RateLimitPolicies.UserIdentity)] // per signed-in user; anonymous endpoints (register, confirm email, forgot / reset password) per client IP
 public class AccountsService : Accounts.AccountsBase
 {
     private readonly ILogger<AccountsService> _logger;
