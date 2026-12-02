@@ -1,6 +1,9 @@
-﻿using Microsoft.AspNetCore.OutputCaching;
+﻿using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.Primitives;
-namespace Web.Api;
+namespace Web.Api.Core.Policies;
 
 public class OutputCachePolicy : IOutputCachePolicy
 {
@@ -20,13 +23,11 @@ public class OutputCachePolicy : IOutputCachePolicy
 
         return ValueTask.CompletedTask;
     }
-
     ValueTask IOutputCachePolicy.ServeFromCacheAsync
         (OutputCacheContext context, CancellationToken cancellationToken)
     {
         return ValueTask.CompletedTask;
     }
-
     ValueTask IOutputCachePolicy.ServeResponseAsync
         (OutputCacheContext context, CancellationToken cancellationToken)
     {
@@ -49,7 +50,6 @@ public class OutputCachePolicy : IOutputCachePolicy
 
         return ValueTask.CompletedTask;
     }
-
     private static bool AttemptOutputCaching(OutputCacheContext context)
     {
         /* Check if the current request fulfills the requirements

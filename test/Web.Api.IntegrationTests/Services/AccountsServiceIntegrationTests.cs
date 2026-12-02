@@ -25,7 +25,7 @@ public class AccountsServiceIntegrationTests
         _authClient = new AuthClient(factory.GrpcChannel);
     }
     [Fact]
-    public async Task CanRegisterUserWithValidAccountDetails()
+    public async Task RegisterUserWithValidAccountDetails_ShouldSucceed()
     {
         // Arrange
         Assert.NotNull(_accountsClient);
@@ -49,7 +49,7 @@ public class AccountsServiceIntegrationTests
         Assert.False(string.IsNullOrEmpty(response.Id));
     }
     [Fact]
-    public async Task CanDeleteUserWithValidAccountDetails()
+    public async Task DeleteUserWithValidAccountDetails_ShouldSucceed()
     {
         Assert.NotNull(_accountsClient);
         Grpc.Core.Metadata headers = await TestAuth.GrpcAuthHeadersAsync(_authClient, "deletemegrpc"); // own account (owner or admin)
@@ -61,7 +61,7 @@ public class AccountsServiceIntegrationTests
         Assert.False(string.IsNullOrEmpty(response.Id));
     }
     [Fact]
-    public async Task CantRegisterUserWithInvalidAccountDetails()
+    public async Task RegisterUserWithInvalidAccountDetails_ShouldFail()
     {
         Assert.NotNull(_accountsClient);
         // Act
@@ -87,7 +87,7 @@ public class AccountsServiceIntegrationTests
         Assert.Equal("Invalid request input!", response.Response.Errors.First().Description);
     }
     [Fact]
-    public async Task CantDeleteUserWithInvalidAccountDetails()
+    public async Task DeleteUserWithInvalidAccountDetails_ShouldFail()
     {
         Assert.NotNull(_accountsClient);
         Grpc.Core.Metadata headers = await TestAuth.GrpcAuthHeadersAsync(_authClient, TestAuth.AdminUser); // only an admin gets past the owner check to "Invalid user!"
@@ -103,7 +103,7 @@ public class AccountsServiceIntegrationTests
     [Theory]
     [InlineData("CE73A87D-0AA6-4191-B65B-6B49F333E316")]
     // Not deletemegrpc (3ABE9D63-...): CanDeleteUserWithValidAccountDetails deletes it, and test order is not guaranteed.
-    public async Task CanFindById(string id)
+    public async Task FindById_ShouldSucceed(string id)
     {
         Assert.NotNull(_accountsClient);
         Grpc.Core.Metadata headers = await TestAuth.GrpcAuthHeadersAsync(_authClient); // ApiUser policy
@@ -116,7 +116,7 @@ public class AccountsServiceIntegrationTests
         Assert.Equal(Guid.Parse(id), Guid.Parse(response.Id)); // the server returns the canonical lower-case form
     }
     [Fact]
-    public async Task CanFindByUsername()
+    public async Task FindByUsername_ShouldSucceed()
     {
         Assert.NotNull(_accountsClient);
         Grpc.Core.Metadata headers = await TestAuth.GrpcAuthHeadersAsync(_authClient); // ApiUser policy
@@ -129,7 +129,7 @@ public class AccountsServiceIntegrationTests
         Assert.Equal(Guid.Parse("CE73A87D-0AA6-4191-B65B-6B49F333E316"), Guid.Parse(response.Id));
     }
     [Fact]
-    public async Task CanFindByEmail()
+    public async Task FindByEmail_ShouldSucceed()
     {
         Assert.NotNull(_accountsClient);
         Grpc.Core.Metadata headers = await TestAuth.GrpcAuthHeadersAsync(_authClient); // ApiUser policy
@@ -142,7 +142,7 @@ public class AccountsServiceIntegrationTests
         Assert.Equal(Guid.Parse("CE73A87D-0AA6-4191-B65B-6B49F333E316"), Guid.Parse(response.Id));
     }
     [Fact]
-    public async Task CanChangePasswordWithValidAccountDetails()
+    public async Task ChangePasswordWithValidAccountDetails_ShouldSucceed()
     {
         Assert.NotNull(_accountsClient);
         Assert.NotNull(_authClient);
@@ -219,7 +219,7 @@ public class AccountsServiceIntegrationTests
         Assert.Equal(600, loginResponse2.AccessToken.ExpiresIn);
     }
     [Fact]
-    public async Task CanResetPasswordWithValidAccountDetails()
+    public async Task ResetPasswordWithValidAccountDetails_ShouldSucceed()
     {
         Assert.NotNull(_accountsClient);
         Assert.NotNull(_authClient);

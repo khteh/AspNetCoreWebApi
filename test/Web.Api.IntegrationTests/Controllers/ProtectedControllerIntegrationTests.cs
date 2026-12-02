@@ -15,13 +15,13 @@ public class ProtectedControllerIntegrationTests
     public ProtectedControllerIntegrationTests(CustomWebApplicationFactory<Program> factory) => _client = factory.CreateHttpsClient();
 
     [Fact]
-    public async Task CantAccessProtectedResourceWithoutLogin()
+    public async Task AccessProtectedResourceWithoutLogin_ShouldFail()
     {
         var httpResponse = await _client.GetAsync("api/protected/home", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Unauthorized, httpResponse.StatusCode);
     }
     [Fact]
-    public async Task CanAccessProtectedResourceAfterLogin()
+    public async Task AccessProtectedResourceAfterLogin_ShouldSucceed()
     {
         var httpResponse = await _client.PostAsync("/api/auth/login", new StringContent(System.Text.Json.JsonSerializer.Serialize(new Models.Request.LogInRequest("testuser", "P@$$w0rd")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
         httpResponse.EnsureSuccessStatusCode();

@@ -14,7 +14,7 @@ public class AuthServiceIntegrationTests
     private readonly AuthClient _client;
     public AuthServiceIntegrationTests(GRPCApplicationFactory<Program> factory) => _client = new AuthClient(factory.GrpcChannel);
     [Fact]
-    public async Task CanLoginWithValidCredentials()
+    public async Task LoginWithValidCredentials_ShouldSucceed()
     {
         var client = _client;
         Assert.NotNull(client);
@@ -33,7 +33,7 @@ public class AuthServiceIntegrationTests
         Assert.Equal(600, response.AccessToken.ExpiresIn);
     }
     [Fact]
-    public async Task CantLoginWithInvalidCredentials()
+    public async Task LoginWithInvalidCredentials_ShouldFail()
     {
         var client = _client;
         Assert.NotNull(client);
@@ -52,7 +52,7 @@ public class AuthServiceIntegrationTests
         Assert.Equal("Invalid username or password!", response.Response.Errors.First().Description);
     }
     [Fact]
-    public async Task CanExchangeValidRefreshToken()
+    public async Task ExchangeValidRefreshToken_ShouldSucceed()
     {
         var client = _client;
         Assert.NotNull(client);
@@ -85,7 +85,7 @@ public class AuthServiceIntegrationTests
         Assert.Equal(600, response1.AccessToken.ExpiresIn);
     }
     [Fact]
-    public async Task CantExchangeInvalidRefreshToken()
+    public async Task ExchangeInvalidRefreshToken_ShouldFail()
     {
         var client = _client;
         Assert.NotNull(client);

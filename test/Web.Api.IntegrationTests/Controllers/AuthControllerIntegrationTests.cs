@@ -16,7 +16,7 @@ public class AuthControllerIntegrationTests
     public AuthControllerIntegrationTests(CustomWebApplicationFactory<Program> factory, ITestOutputHelper output) => (_output, _client) = (output, factory.CreateHttpsClient());
 
     [Fact]
-    public async Task CanLoginWithValidCredentials()
+    public async Task LoginWithValidCredentials_ShouldSucceed()
     {
         var httpResponse = await _client.PostAsync("/api/auth/login", new StringContent(JsonSerializer.Serialize(new Models.Request.LogInRequest("testuser", "P@$$w0rd")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
         httpResponse.EnsureSuccessStatusCode();
@@ -30,7 +30,7 @@ public class AuthControllerIntegrationTests
         Assert.False(string.IsNullOrEmpty((string)result["refreshToken"]));
     }
     [Fact]
-    public async Task CantLoginWithInvalidCredentials()
+    public async Task LoginWithInvalidCredentials_ShouldFail()
     {
         var httpResponse = await _client.PostAsync("/api/auth/login", new StringContent(JsonSerializer.Serialize(new Models.Request.LogInRequest("unknown", "Rhcp1234")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Unauthorized, httpResponse.StatusCode);
@@ -39,7 +39,7 @@ public class AuthControllerIntegrationTests
         Assert.Contains("Invalid username or password!", stringResponse);
     }
     [Fact]
-    public async Task CanExchangeValidRefreshToken()
+    public async Task ExchangeValidRefreshToken_ShouldSucceed()
     {
         var httpResponse = await _client.PostAsync("/api/auth/login", new StringContent(JsonSerializer.Serialize(new Models.Request.LogInRequest("testuser", "P@$$w0rd")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
         httpResponse.EnsureSuccessStatusCode();
@@ -66,7 +66,7 @@ public class AuthControllerIntegrationTests
         Assert.Empty(response.Errors);
     }
     [Fact]
-    public async Task CantExchangeInvalidRefreshToken()
+    public async Task ExchangeInvalidRefreshToken_ShouldFail()
     {
         var httpResponse = await _client.PostAsync("/api/auth/refreshtoken", new StringContent(JsonSerializer.Serialize(new Models.Request.ExchangeRefreshTokenRequest("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJtbWFjbmVpbCIsImp0aSI6IjA0YjA0N2E4LTViMjMtNDgwNi04M2IyLTg3ODVhYmViM2ZjNyIsImlhdCI6MTUzOTUzNzA4Mywicm9sIjoiYXBpX2FjY2VzcyIsImlkIjoiNDE1MzI5NDUtNTk5ZS00OTEwLTk1OTktMGU3NDAyMDE3ZmJlIiwibmJmIjoxNTM5NTM3MDgyLCJleHAiOjE1Mzk1NDQyODIsImlzcyI6IndlYkFwaSIsImF1ZCI6Imh0dHA6Ly9sb2NhbGhvc3Q6NTAwMC8ifQ.xzDQOKzPZarve68Np8Iu8sh2oqoCpHSmp8fMdYRHC_k", "unknown")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, httpResponse.StatusCode);

@@ -29,7 +29,7 @@ public class AccountsControllerIntegrationTests
         return id;
     }
     [Fact]
-    public async Task CanRegisterUserWithValidAccountDetails()
+    public async Task RegisterUserWithValidAccountDetails_ShouldSucceed()
     {
         var httpResponse = await _client.PostAsync("/api/accounts/register", new StringContent(JsonSerializer.Serialize(new Models.Request.RegisterUserRequest("John", "Doe", "jdoe@gmail.com", "johndoe", "Pa$$word1")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
         httpResponse.EnsureSuccessStatusCode();
@@ -42,7 +42,7 @@ public class AccountsControllerIntegrationTests
         Assert.False(string.IsNullOrEmpty((string)result["id"]));
     }
     [Fact]
-    public async Task CanDeleteUserWithValidAccountDetails()
+    public async Task DeleteUserWithValidAccountDetails_ShouldSucceed()
     {
         await _client.AuthorizeAsync("deleteme"); // own account (owner or admin)
         var httpResponse = await _client.DeleteAsync("/api/accounts/deleteme", TestContext.Current.CancellationToken);
@@ -54,7 +54,7 @@ public class AccountsControllerIntegrationTests
         Assert.True((bool)result["success"]);
     }
     [Fact]
-    public async Task CantRegisterUserWithInvalidAccountDetailsAndFailsFluentValidation()
+    public async Task RegisterUserWithInvalidAccountDetailsAndFailsFluentValidation_ShouldFail()
     {
         var httpResponse = await _client.PostAsync("/api/accounts/register", new StringContent(JsonSerializer.Serialize(new Models.Request.RegisterUserRequest("John", "Doe", "me@email.com", string.Empty, "Pa$$word")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, httpResponse.StatusCode);
@@ -74,7 +74,7 @@ public class AccountsControllerIntegrationTests
         }
     }
     [Fact]
-    public async Task CantRegisterUserWithInvalidEmailAndFailsFluentValidation()
+    public async Task RegisterUserWithInvalidEmailAndFailsFluentValidation_ShouldFail()
     {
         var httpResponse = await _client.PostAsync("/api/accounts/register", new StringContent(JsonSerializer.Serialize(new Models.Request.RegisterUserRequest("John", "Doe", "email.com", string.Empty, "Pa$$word")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, httpResponse.StatusCode);
@@ -94,7 +94,7 @@ public class AccountsControllerIntegrationTests
         }
     }
     [Fact]
-    public async Task CantDeleteUserWithInvalidAccountDetails()
+    public async Task DeleteUserWithInvalidAccountDetails_ShouldFail()
     {
         await _client.AuthorizeAsync(TestAuth.AdminUser); // only an admin gets past the owner check to "Invalid user!"
         var httpResponse = await _client.DeleteAsync("/api/accounts/DeleteMeNot", TestContext.Current.CancellationToken); // UserManager is NOT case sensitive!
@@ -104,7 +104,7 @@ public class AccountsControllerIntegrationTests
         Assert.Contains("Invalid user!", stringResponse);
     }
     [Fact]
-    public async Task CanFindById()
+    public async Task FindUserById_ShouldSucceed()
     {
         await _client.AuthorizeAsync(); // ApiUser policy
         string ifModifiedSince = DateTimeOffset.UtcNow.ToString("R", CultureInfo.InvariantCulture);
@@ -138,7 +138,7 @@ public class AccountsControllerIntegrationTests
         Assert.Equal("41532945-599e-4910-9599-0e7402017fbe", (string)JsonNode.Parse(stringResponse)["id"]);
     }
     [Fact]
-    public async Task CanFindByUsername()
+    public async Task FindUserByUsername_ShouldSucceed()
     {
         await _client.AuthorizeAsync(); // ApiUser policy
         var httpResponse = await _client.GetAsync("/api/accounts/username/testuser", TestContext.Current.CancellationToken); // UserManager is NOT case sensitive!
@@ -153,7 +153,7 @@ public class AccountsControllerIntegrationTests
         Assert.Equal("41532945-599e-4910-9599-0e7402017fbe", id);
     }
     [Fact]
-    public async Task CanFindByEmail()
+    public async Task FindUserByEmail_ShouldSucceed()
     {
         await _client.AuthorizeAsync(); // ApiUser policy
         //var httpResponse = await _client.GetAsync(WebUtility.UrlEncode("/api/accounts/email/testuser@email.com")); // UserManager is NOT case sensitive!
@@ -169,7 +169,7 @@ public class AccountsControllerIntegrationTests
         Assert.Equal("41532945-599e-4910-9599-0e7402017fbe", id);
     }
     [Fact]
-    public async Task CanChangePasswordWithValidAccountDetails()
+    public async Task ChangePasswordWithValidAccountDetails_ShouldSucceed()
     {
         // Create User
         var httpResponse = await _client.PostAsync("/api/accounts/register", new StringContent(JsonSerializer.Serialize(new Models.Request.RegisterUserRequest("FirstName", "LastName", "user@gmail.com", "user1", "Pa$$word1")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
@@ -187,7 +187,7 @@ public class AccountsControllerIntegrationTests
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
         string strLoginResponse = await loginResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         if (!loginResponse.IsSuccessStatusCode)
-            _output.WriteLine($"{nameof(CanChangePasswordWithValidAccountDetails)} failed with error message:  {strLoginResponse}");
+            _output.WriteLine($"{nameof(ChangePasswordWithValidAccountDetails_ShouldSucceed)} failed with error message:  {strLoginResponse}");
         string strLoginSuccessResponse = await loginResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.False(string.IsNullOrEmpty(strLoginSuccessResponse));
         Models.Response.LogInResponse loginResult = Serialization.JsonSerializer.DeSerializeObject<Models.Response.LogInResponse>(strLoginSuccessResponse);
@@ -235,7 +235,7 @@ public class AccountsControllerIntegrationTests
         Assert.False(string.IsNullOrEmpty((string)loginResult1["refreshToken"]));
     }
     [Fact]
-    public async Task CanResetPasswordWithValidAccountDetails()
+    public async Task ResetPasswordWithValidAccountDetails_ShouldSucceed()
     {
         // Create User
         var httpResponse = await _client.PostAsync("/api/accounts/register", new StringContent(JsonSerializer.Serialize(new Models.Request.RegisterUserRequest("FirstName", "LastName", "user1@gmail.com", "user2", "Pa$$word1")), Encoding.UTF8, Application.Json), TestContext.Current.CancellationToken);
