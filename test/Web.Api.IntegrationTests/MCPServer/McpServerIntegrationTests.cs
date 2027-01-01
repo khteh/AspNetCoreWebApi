@@ -20,7 +20,7 @@ public class MCPServerIntegrationTests
     private readonly ITestOutputHelper _output;
     private readonly MCPApplicationFactory<Program> _factory;
     public MCPServerIntegrationTests(ITestOutputHelper output, MCPApplicationFactory<Program> factory) => (_output, _factory) = (output, factory);
-    [Fact(Skip = "https://github.com/modelcontextprotocol/csharp-sdk/pull/1834/changes#r4730794403")]
+    [Fact(Skip = "https://github.com/modelcontextprotocol/csharp-sdk/issues/2159")]
     public async Task EchoTool_RoundTripsThroughStreamableHttpShouldSucceedTest()
     {
         McpClient client = await _factory.CreateMcpClient();
@@ -31,7 +31,7 @@ public class MCPServerIntegrationTests
         TextContentBlock text = Assert.Single(result.Content.OfType<TextContentBlock>());
         Assert.Equal("Echo: Hello MCP", text.Text);
     }
-    [Fact(Skip = "https://github.com/modelcontextprotocol/csharp-sdk/pull/1834/changes#r4730794403")]
+    [Fact(Skip = "https://github.com/modelcontextprotocol/csharp-sdk/issues/2159")]
     public async Task GreetTool_StreamableHttpShouldSucceedTest()
     {
         McpClient client = await _factory.CreateMcpClient();
@@ -42,7 +42,7 @@ public class MCPServerIntegrationTests
         TextContentBlock text = Assert.Single(result.Content.OfType<TextContentBlock>());
         Assert.Equal("Hello, MCP Server", text.Text);
     }
-    [Fact(Skip = "https://github.com/modelcontextprotocol/csharp-sdk/pull/1834/changes#r4730794403")]
+    [Fact(Skip = "https://github.com/modelcontextprotocol/csharp-sdk/issues/2159")]
     public async Task AddNumbersTool_StreamableHttpShouldSucceedTest()
     {
         McpClient client = await _factory.CreateMcpClient();
@@ -59,9 +59,7 @@ public class MCPServerIntegrationTests
         //decimal result = Assert.Single(result.Content.OfType<decimal>());
         //Assert.Equal(a + b, result);
     }
-#if false
-Create an IArithmetic and concrete class in Web.Api.Core project referenced by both Web.Api
-    [Fact(Skip = "https://github.com/modelcontextprotocol/csharp-sdk/pull/1834/changes#r4730794403")]
+    [Fact(Skip = "https://github.com/modelcontextprotocol/csharp-sdk/issues/2159")]
     public async Task FibonacciTool_StreamableHttpShouldSucceedTest()
     {
         McpClient client = await _factory.CreateMcpClient();
@@ -75,5 +73,4 @@ Create an IArithmetic and concrete class in Web.Api.Core project referenced by b
         TextContentBlock text = Assert.Single(result.Content.OfType<TextContentBlock>());
         Assert.Equal("Hello, MCP Server", text.Text);
     }
-#endif
 }
